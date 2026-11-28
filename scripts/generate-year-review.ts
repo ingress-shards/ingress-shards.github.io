@@ -652,7 +652,7 @@ function buildYearReview(year: number): string {
 
     const furthestHtml = furthestJump
         ? `
-          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex justify-between items-start gap-3">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex justify-between items-start gap-3 flex-1">
             <div class="space-y-1.5 min-w-0 flex-1">
               <div class="font-bold font-mono text-sm ${furthestJump.align === "RES" ? "text-res" : "text-enl"}">Furthest &bull; ${(furthestJump.distanceMeters / 1000).toFixed(2)}km</div>
               ${renderMovePortalLinks(furthestJump.originTitle, furthestJump.originUrl, furthestJump.destTitle, furthestJump.destUrl)}
@@ -667,7 +667,7 @@ function buildYearReview(year: number): string {
 
     const shortestHtml = shortestJump
         ? `
-          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex justify-between items-start gap-3">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex justify-between items-start gap-3 flex-1">
             <div class="space-y-1.5 min-w-0 flex-1">
               <div class="font-bold font-mono text-sm ${shortestJump.align === "RES" ? "text-res" : "text-enl"}">Shortest &bull; ${shortestJump.distanceMeters.toFixed(2)}m</div>
               ${renderMovePortalLinks(shortestJump.originTitle, shortestJump.originUrl, shortestJump.destTitle, shortestJump.destUrl)}
@@ -685,7 +685,7 @@ function buildYearReview(year: number): string {
             const totalMoves = p.departures + p.arrivals;
             const title = escapeHtml(p.portalTitle);
             return `
-          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex justify-between items-start gap-3">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex justify-between items-center gap-3 flex-1">
             <div class="space-y-1.5 min-w-0 flex-1">
               <div class="font-bold font-mono text-sm text-fuchsia-300">#${i + 1} &bull; ${p.uniqueShards.size} shards (${totalMoves} moves)</div>
               <div class="truncate pb-0.5"><span class="text-[var(--muted-foreground)]">Portal:</span> <a href="${p.portalUrl}" target="_blank" rel="noopener noreferrer" class="intel-link" title="${title} — Click to open in Intel Map">${title}</a></div>
@@ -846,12 +846,12 @@ function buildYearReview(year: number): string {
               <span class="inline-block text-transparent bg-clip-text" style="background-image: linear-gradient(90deg, #22d3ee 0%, #a78bfa 35%, #f472b6 70%, #fbbf24 100%);">Ingress Shards: ${year} Review</span>
             </h1>
             <p class="text-xs text-[var(--muted-foreground)] mt-1">
-              Data provided by <a href="https://ingress-shards.github.io/" target="_blank" rel="noopener noreferrer" class="intel-link text-amber-400">ingress-shards.github.io</a>.
+              Observed on <a href="https://intel.ingress.com/intel" target="_blank" rel="noopener noreferrer" class="intel-link text-amber-400">Ingress Intel</a>
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-3 self-start sm:self-auto">
+        <div class="flex items-center gap-3 self-start sm:self-auto flex-shrink-0">
           <div class="px-3.5 py-2 rounded-xl bg-res-soft border border-res">
             <div class="text-[11px] font-extrabold text-res tracking-wider uppercase">Resistance</div>
             <div class="text-xl font-black text-[var(--foreground)] leading-tight font-mono">
@@ -874,28 +874,28 @@ function buildYearReview(year: number): string {
         <div class="grid grid-cols-2 md:grid-cols-4 text-center">
           <div class="py-2 md:py-1 px-3 border-b border-r md:border-b-0 border-[var(--border)]">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-purple-400 block">Global Footprint</span>
-            <div class="mt-0.5 flex items-baseline justify-center gap-1.5 flex-wrap">
+            <div class="mt-0.5 flex flex-col lg:flex-row items-center lg:items-baseline justify-center gap-0.5 lg:gap-1.5 lg:flex-wrap">
               <span class="text-xl font-black text-[var(--foreground)]">${formatNumber(totalSites)} Sites</span>
-              <span class="text-xs font-medium text-[var(--muted-foreground)]">(${formatNumber(countries.size)} Countries)</span>
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">(${formatNumber(countries.size)} countries)</span>
             </div>
           </div>
           <div class="py-2 md:py-1 px-3 border-b md:border-b-0 md:border-r border-[var(--border)]">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-400 block">Shards Spawned</span>
-            <div class="mt-0.5 flex items-baseline justify-center gap-1.5 flex-wrap">
+            <div class="mt-0.5 flex flex-col lg:flex-row items-center lg:items-baseline justify-center gap-0.5 lg:gap-1.5 lg:flex-wrap">
               <span class="text-xl font-black text-[var(--foreground)]">${formatNumber(totalShards)}</span>
               <span class="text-xs font-medium text-[var(--muted-foreground)]">(${movedPct}% moved)</span>
             </div>
           </div>
           <div class="py-2 md:py-1 px-3 border-r border-[var(--border)]">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 block">Link Jumps Scored</span>
-            <div class="mt-0.5 flex items-baseline justify-center gap-1.5 flex-wrap">
+            <div class="mt-0.5 flex flex-col lg:flex-row items-center lg:items-baseline justify-center gap-0.5 lg:gap-1.5 lg:flex-wrap">
               <span class="text-xl font-black text-[var(--foreground)]">${formatNumber(totalScoredMoves)}</span>
               <span class="text-xs font-medium text-[var(--muted-foreground)]">(${formatNumber(totalUnscoredMoves)} unscored)</span>
             </div>
           </div>
           <div class="py-2 md:py-1 px-3">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-400 block">Active Portals</span>
-            <div class="mt-0.5 flex items-baseline justify-center gap-1.5 flex-wrap">
+            <div class="mt-0.5 flex flex-col lg:flex-row items-center lg:items-baseline justify-center gap-0.5 lg:gap-1.5 lg:flex-wrap">
               <span class="text-xl font-black text-[var(--foreground)]">${formatNumber(totalActivePortals)}</span>
               <span class="text-xs font-medium text-[var(--muted-foreground)]">(${formatNumber(totalOrnamentedPortals)} ornamented)</span>
             </div>
@@ -915,16 +915,16 @@ function buildYearReview(year: number): string {
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="bg-[var(--card)] rounded-xl border border-amber-500/25 p-4 space-y-3 shadow-sm">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold flex items-center gap-2 text-amber-400"><span>⚡</span> Fastest Link Snipes</h3>
-          <span class="text-xs text-[var(--muted-foreground)]">Shortest elapsed link &rarr; jump</span>
+          <h3 class="text-sm font-bold flex items-center gap-2 text-amber-400 shrink-0 whitespace-nowrap"><span>⚡</span> Fastest Link Snipes</h3>
+          <span class="text-xs text-[var(--muted-foreground)] text-right">Shortest elapsed link &rarr; jump</span>
         </div>
         <div class="space-y-2">${snipesHtml}</div>
       </div>
 
       <div class="bg-[var(--card)] rounded-xl border border-purple-500/25 p-4 space-y-3 shadow-sm">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold flex items-center gap-2 text-purple-400"><span>🏛️</span> Ancient Corridors</h3>
-          <span class="text-xs text-[var(--muted-foreground)]">Longest standing pre-existing links</span>
+          <h3 class="text-sm font-bold flex items-center gap-2 text-purple-400 shrink-0 whitespace-nowrap"><span>🏛️</span> Ancient Corridors</h3>
+          <span class="text-xs text-[var(--muted-foreground)] text-right">Longest standing pre-existing links</span>
         </div>
         <div class="space-y-2">${ancientHtml}</div>
       </div>
@@ -933,33 +933,39 @@ function buildYearReview(year: number): string {
     <!-- The "Near Misses" -->
     <section class="bg-[var(--card)] rounded-xl border border-rose-500/25 p-4 space-y-3 shadow-sm">
       <div class="flex items-center justify-between gap-2">
-        <h3 class="text-sm font-bold flex items-center gap-2 text-rose-400"><span>💔</span> The "Near Misses"</h3>
-        <span class="text-xs text-[var(--muted-foreground)]">Closest misses on link length targets</span>
+        <h3 class="text-sm font-bold flex items-center gap-2 text-rose-400 shrink-0 whitespace-nowrap"><span>💔</span> The "Near Misses"</h3>
+        <span class="text-xs text-[var(--muted-foreground)] text-right">Closest misses on link length targets</span>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">${nearMissesHtml}</div>
     </section>
 
     <!-- Distance Extremes & Shard Magnet -->
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="bg-[var(--card)] p-4 rounded-xl border border-cyan-500/25 space-y-3 shadow-sm">
+      <div class="bg-[var(--card)] p-4 rounded-xl border border-cyan-500/25 flex flex-col gap-3 shadow-sm">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold flex items-center gap-2 text-cyan-400"><span>📏</span> Jump Distance Extremes</h3>
-          <span class="text-xs text-[var(--muted-foreground)]">${formatNumber(totalKmYear)}km Traveled in ${year} (Avg ${formatNumber(avgMetersYear)}m / jump)</span>
+          <h3 class="text-sm font-bold flex items-center gap-2 text-cyan-400 shrink-0 whitespace-nowrap"><span>📏</span> Jump Distance Extremes</h3>
+          <span class="text-xs text-[var(--muted-foreground)] text-right">
+            <span>${formatNumber(totalKmYear)}km Traveled in ${year}</span> <span class="block sm:inline">(Avg ${formatNumber(avgMetersYear)}m / jump)</span>
+          </span>
         </div>
-        <div class="space-y-2">${furthestHtml}${shortestHtml}</div>
+        <div class="flex-1 flex flex-col gap-2">${furthestHtml}${shortestHtml}</div>
       </div>
 
-      <div class="bg-[var(--card)] p-4 rounded-xl border border-fuchsia-500/25 space-y-3 shadow-sm">
+      <div class="bg-[var(--card)] p-4 rounded-xl border border-fuchsia-500/25 flex flex-col gap-3 shadow-sm">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold flex items-center gap-2 text-fuchsia-400"><span>🧲</span> Shard Magnet</h3>
-          <span class="text-xs text-[var(--muted-foreground)]">Most unique shards seen by a single portal</span>
+          <h3 class="text-sm font-bold flex items-center gap-2 text-fuchsia-400 shrink-0 whitespace-nowrap"><span>🧲</span> Shard Magnet</h3>
+          <span class="text-xs text-[var(--muted-foreground)] text-right">Most unique shards on a single portal</span>
         </div>
-        <div class="space-y-2">${magnetsHtml}</div>
+        <div class="flex-1 flex flex-col gap-2">${magnetsHtml}</div>
       </div>
     </section>
 
-    <footer class="text-center text-[11px] text-[var(--muted-foreground)] pt-1 pb-2">
-      Data from <a href="https://ingress-shards.github.io/" target="_blank" rel="noopener noreferrer" class="intel-link text-amber-400">ingress-shards.github.io</a> &bull; Timestamps in local time &bull; AI-assisted engineering (real data, zero vibes)
+    <footer class="text-center text-[11px] text-[var(--muted-foreground)] pt-1 pb-2 space-y-1">
+      <div>
+        Data compiled by <a href="https://ingress-shards.github.io/" target="_blank" rel="noopener noreferrer" class="intel-link text-amber-400">Ingress Shards Map</a> and <a href="https://github.com/ingress-shards/iitc-plugin-site-observer" target="_blank" rel="noopener noreferrer" class="intel-link text-amber-400">IITC Site Observer plugin</a>
+      </div>
+      <div>Timestamps in local time</div>
+      <div>AI-assisted engineering (real data, zero vibes)</div>
     </footer>
   </div>
   <script>
