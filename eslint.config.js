@@ -24,6 +24,7 @@ export default tseslint.config(
         ...globals.node,
         __APP_VERSION__: "readonly",
         __CARTO_API_KEY__: "readonly",
+        __REVIEW_YEARS__: "readonly",
       },
     },
     rules: {
@@ -49,6 +50,7 @@ export default tseslint.config(
         ...globals.node,
         __APP_VERSION__: "readonly",
         __CARTO_API_KEY__: "readonly",
+        __REVIEW_YEARS__: "readonly",
       },
     },
     rules: {
