@@ -209,7 +209,12 @@ export function getDetailsPanelContent(seriesId) {
 
     let content = '';
     if (metadata.year) {
-        content += `Year: ${metadata.year}<br />`;
+        const yearStr = String(metadata.year);
+        const hasReview = typeof __REVIEW_YEARS__ !== 'undefined' && __REVIEW_YEARS__.includes(yearStr);
+        const yearHtml = hasReview
+            ? `<a href="review/${yearStr}/" target="_blank" rel="noopener noreferrer">${yearStr}</a>`
+            : yearStr;
+        content += `Year: ${yearHtml}<br />`;
     }
     if (metadata.overviewUrl) {
         content += `<a href="${metadata.overviewUrl}" target="_blank">Season Overview</a><br /><br />`;
