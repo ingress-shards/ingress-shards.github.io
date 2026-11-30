@@ -12,6 +12,13 @@ const resolvePackage = (pkg) => path.dirname(fileURLToPath(import.meta.resolve(`
 
 export const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
 
+const reviewDir = path.resolve(__dirname, 'review');
+const reviewYears = fs.existsSync(reviewDir)
+    ? fs.readdirSync(reviewDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(reviewDir, entry.name, 'index.html')))
+        .map((entry) => entry.name)
+    : [];
+
 const secretsPath = path.resolve(__dirname, '.secrets');
 if (fs.existsSync(secretsPath)) {
     const secretsContent = fs.readFileSync(secretsPath, 'utf-8');
@@ -89,14 +96,20 @@ export default (env, { appVersion }) => {
             new webpack.DefinePlugin({
                 __APP_VERSION__: JSON.stringify(appVersion),
                 __CARTO_API_KEY__: JSON.stringify(process.env.CARTO_API_KEY || ''),
+                __REVIEW_YEARS__: JSON.stringify(reviewYears),
             }),
             new HtmlWebpackPlugin({
                 template: './index.html',
                 favicon: './src/images/abaddon1_shard.png',
                 meta: {
                     viewport: 'width=device-width, initial-scale=1',
-                    'og:description': 'Interactive map of shard data from Ingress events',
+                    description: 'Interactive map of Ingress shard events, tracking shard movements, links, scores, and site statistics across seasons.',
+                    'og:type': { property: 'og:type', content: 'website' },
+                    'og:site_name': { property: 'og:site_name', content: 'Ingress Shards Map' },
+                    'og:url': { property: 'og:url', content: 'https://ingress-shards.github.io/' },
                     'og:title': { property: 'og:title', content: 'Ingress Shards Map' },
+                    'og:description': { property: 'og:description', content: 'Interactive map of Ingress shard events, tracking shard movements, links, scores, and site statistics across seasons.' },
+                    'twitter:card': 'summary',
                 }
             }),
             new CopyWebpackPlugin({
