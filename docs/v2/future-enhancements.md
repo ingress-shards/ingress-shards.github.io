@@ -6,12 +6,6 @@ This document tracks technical improvements, feature backlog items, and architec
 
 ## 1. Data Pipeline & Domain Modeling
 
-### Evaluate Stripping `ShardMove.scoredRules` in Phase 5 (Map Link Popups)
-- **Context**: `ShardMove` objects inside `SiteAnalysis.siteShardPaths` currently store both `scoredRules?: string[]` and `totalPoints?: number`. Across all 10 historical seasons, `scoredRules` accounts for ~300+ KB of serialized JSON.
-- **Architectural Decision (Deferred to Phase 5)**:
-  - Map link popups only require `ShardMove.totalPoints` to display the points awarded on a link, whereas detailed rule-level breakdowns are already pre-calculated per jump window in `WaveState.shardJumpWindows[].factionBreakdowns` for the Wave Analyser.
-  - During Phase 5 (Map & Layer Management), once map link popup requirements are finalized and migrated, evaluate stripping `scoredRules` from serialized `ShardMove` entries while retaining `totalPoints`.
-
 ### Recursive Portals Ingestion & Processing
 - **Context**: Ingress event mechanics can include "recursive portals" (portals with recurring shard cycles or special anomalous wave rules). 
 - **Current State**: `DataFiles.ts` defines `recursivePortals` metadata (`importPattern: /^recursive-portals.*\.json$/i`) and `Portal.ts` declares `RecursiveHistoryEntry` (`type: "recursive"`). However, Core does not yet possess a dedicated `RecursivePortalsAdapter` in `src/pipeline/adapters/`.
@@ -19,12 +13,6 @@ This document tracks technical improvements, feature backlog items, and architec
   - Implement `RecursivePortalsAdapter` in Core with full unit test coverage.
   - Wire the adapter into `DataIngestionPipeline` to merge recursive portal telemetry into the unified portal history.
   - Update pre-processor loaders and UI map renderers to display recursive status or custom portal ornaments.
-
-### Review & Elevation of Shared Date and Data Helpers (Phase 5)
-- **Context**: Date and duration formatting helpers currently reside in src/js/shared/date-helpers.js. In addition, ad-hoc fragment clustering logic exists in src/js/data/json-parser-worker.js.
-- **Target Enhancement**:
-  - In Phase 5 (UI & Renderer Adaptation), review all helper methods in date-helpers.js (formatIsoToShortDate, formatEpochToLocalTime, formatEpochToLocalDateTime, getTimeRemaining, getActiveEventRemaining) and migrate them into @ingress-shards/ingress-events-core (src/common/Date.ts / src/display/), unifying temporal formatting between the map application and IITC plugin.
-  - Review and deprecate legacy ad-hoc clustering helpers in json-parser-worker.js (getCoordsForFragment, getFragmentSpawnTimeMs, calculateCentroid) in favor of Core's DataObservationAdapter.
 
 ---
 
@@ -42,16 +30,24 @@ This document tracks technical improvements, feature backlog items, and architec
 
 ## 3. Map Rendering & Display
 
-### Jump Window Duration & Timing in Wave Summary Tooltip
-- **Context**: In Phase 3, `ShardJumpWindow` models both `scheduledStart` and `actualEnd` epoch timestamps directly inside `SiteState`, deprecating the generic `timestamp` field.
-- **Target Enhancement**:
-  - **IITC Plugin**: Completed in Phase 3 Part 2 (`TooltipComponent` displays "Jump Window Duration" using Core's `formatDuration`).
-  - **Map UI**: In Phase 5 (UI & Renderer Adaptation), render the observed jump window duration (in minutes and seconds: `actualEnd - scheduledStart`) alongside the jump number and action count in the map wave summary tooltip table.
+### Theming Engine (`light` / `dark` / `system`) & Base-Map Curation / Auto-Sync
+- **Context**: Deferred from initial V2 cut (`Phase 5b-3`) to keep `v2.0.0` focused on Core integration. Currently the map defaults to *CartoDB Dark Matter* with hardcoded light/dark styles in `src/assets/main.css` and Core `tokens.css` / `display.css`.
+- **Target Enhancement (`v2.1+`)**:
+  - Add dark-default surface tokens and `:root[data-theme="light"]` overrides in Core `tokens.css` (plus `--bg-header` in `display.css`) and review Core `src/visuals/Colors.ts` alongside `tokens.css`.
+  - Add `theme: "light" | "dark" | "system"` (default `"system"`) to `MapState` with `subscribeTheme` and independent `localStorage` persistence (`ingress-shards-map:theme:v1`).
+  - Add `ThemeManager` (`src/ui/ThemeManager.ts`) resolving `"system"` via `matchMedia` and toggling `data-theme` on `document.documentElement`.
+  - Review and curate base-map layers (evaluating softer dark/light alternatives to stark *CartoDB Dark Matter*) and auto-swap the default base map when resolved theme changes unless a manual `baseLayer` override is set.
+  - Refactor hardcoded colors in `src/assets/main.css` (details panel, elevation legend, Leaflet controls/tooltips/popups) to consume semantic CSS tokens.
 
-### Interactive Scoring Breakdown & Display Elevation
-- **Context**: IITC Plugin features advanced tooltip scoring breakdowns and jump history grouper utilities.
-- **Target Enhancement**:
-  - Elevate `ScoringTableComponent` and `ShardJumpGrouper` display modules from Core into modern TypeScript map UI widgets.
+### Consolidated Map Controls / Settings Menu & Theme Switcher
+- **Context**: Deferred from initial V2 cut (`old Phase 5e`). Map corners currently hold separate Leaflet layer/wave controls, elevation legend, and GitHub ribbon.
+- **Target Enhancement (`v2.1+`)**:
+  - Design and implement a consolidated settings/hamburger menu absorbing base maps, overlays, theme switcher (`System` / `Dark` / `Light`), and GitHub/about link to declutter map corners on desktop and mobile.
+
+### Optional UI Templating Library (`lit-html`) Evaluation
+- **Context**: Deferred from initial V2 cut (`Phase 5c`), where framework-free TypeScript aligns naturally with Core's pure HTML renderers and `TooltipHost`.
+- **Target Enhancement (`v2.1+`)**:
+  - Revisit `lit-html` only if stateful interactive features (such as step-by-step event replay) introduce complex reactive DOM updates.
 
 ### Event Step-by-Step Replay with Keyboard Shortcuts
 - **Context**: Currently, the map renders all jumps, paths, and targets statically for the active site view without an interactive playback mechanism.
@@ -86,7 +82,7 @@ This document tracks technical improvements, feature backlog items, and architec
 ### (Exploratory) Automated Visual Regression Suite
 - **Context**: Unit tests and schema validation verify data integrity and build outputs, but do not verify visual layout regressions across rendering layers.
 - **Target Enhancement**:
-  - Investigate headless browser visual testing (e.g., Playwright) to capture baseline screenshots of sample archetype sites across historical seasons (`2024-erasedmem` through `2026-apollo`) to catch unintended layout, layer, or CSS regressions during large UI refactors.
+  - Investigate headless browser visual testing (e.g., Playwright) to capture baseline screenshots of sample archetype sites across historical seasons (`2024-erasedmem` through `2026-cygnus`) to catch unintended layout, layer, or CSS regressions during large UI refactors.
 
 ---
 
@@ -109,10 +105,13 @@ This document tracks technical improvements, feature backlog items, and architec
   - Replace `package-lock.json` with `yarn.lock` and configure `.yarnrc.yml` with `nodeLinker: node-modules`.
   - Update GitHub Actions CI workflows (`.github/workflows/release.yml`) to use Corepack and Yarn Berry.
 
-### Language Migration: Complete JavaScript to TypeScript Conversion
-- **Context**: `ingress-shards.github.io` currently operates in a hybrid mode (`allowJs: true` in `tsconfig.json`). While newly introduced V2 data layers (`src/data/`) and adapters are written in TypeScript, legacy UI components, map controllers, event handlers, and web workers under `src/js/` remain in plain JavaScript (ES modules).
-- **Target Enhancement**:
-  - Incrementally migrate all remaining JavaScript modules (`src/js/**/*.js`) to TypeScript (`.ts`).
-  - Introduce strict domain interfaces for map visual elements, layer controllers, UI state management, and Leaflet extension points.
-  - Tighten `tsconfig.json` and `webpack.common.js` (`ts-loader`) once legacy JS files are removed to enforce full compile-time type checking (`strict: true`, `noImplicitAny: true`, `allowJs: false`).
-  - Reorganize legacy directory layouts (e.g., merging `src/js/` into modular TypeScript packages such as `src/ui/`, `src/map/`, `src/workers/`).
+---
+
+## 6. Sibling Plugin Improvements (`iitc-plugin-site-observer`)
+
+### Plugin UI Component Refactor
+- **Context**: Deferred from V2 (`old Phase 6`) so `iitc-plugin-site-observer` can release Core alignment immediately after Core `v1.0.0` without blocking on an internal UI rewrite.
+- **Target Enhancement (`v2.1+`)**:
+  - Decompose oversized components (e.g., `SiteTableComponent` >300 lines) and separate phase/status view-model logic from HTML template rendering and jQuery DOM wiring.
+  - Review sibling UI components (`ToolsMenuComponent`, `ObserverView`, and UI hosts/controls) for structural and lifecycle improvements (auditing DOM state attributes like `data-actual-shards`/`data-has-ornaments` and cleaning up `window` listeners on `ObserverView` unmount).
+  - Align rendering, state handling, and shared Core display usage with patterns established in Map Phase 5.
