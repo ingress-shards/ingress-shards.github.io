@@ -16,7 +16,8 @@ const reviewDir = path.resolve(__dirname, 'review');
 const reviewYears = fs.existsSync(reviewDir)
     ? fs.readdirSync(reviewDir, { withFileTypes: true })
         .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(reviewDir, entry.name, 'index.html')))
-        .map((entry) => entry.name)
+        .map((entry) => Number(entry.name))
+        .filter((year) => Number.isInteger(year))
     : [];
 
 const secretsPath = path.resolve(__dirname, '.secrets');

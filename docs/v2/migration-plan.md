@@ -243,20 +243,24 @@ Full `light` / `dark` / `system` theme switching, `ThemeManager`, base-map curat
 > *Deferred items (Theming Engine & Base-Layer Sync, Consolidated Controls Menu, `lit-html` evaluation, and IITC Plugin UI component refactor) have been moved to [Potential Future Enhancements](./future-enhancements.md) for `v2.1+`.*
 
 ### Phase 5c: Details Panel & Core Scoring Views in TypeScript
-- [ ] Stay framework-free TypeScript (skip `lit-html` for V2; align with Core's pure HTML renderers + `TooltipHost`)
-- [ ] Migrate `src/js/ui/details-panel.js` → `src/ui/details/DetailsPanel.ts` (typed `L.Control`)
-- [ ] Integrate Core's `ScoringTable` and `ShardJumpGrouper`, driving scores natively from `SiteState` / `SiteAnalysis` (omit scores when wave states are absent or season points are not required, removing the legacy `SeasonDataStore` `fullEvent.scores` bridge and `getScoresText` pre-event workaround)
-- [ ] Wire interactive Wave summary, Goal, and Link scoring breakdown popover tooltips (`TooltipHost`)
-- [ ] Add minimal CSS alignment in `src/assets/main.css` so Core's `display.css` scoring table and popovers render cleanly in the details panel (full theme engine deferred to `v2.1+`)
+- [x] Stay framework-free TypeScript (skip `lit-html` for V2; align with Core's pure HTML renderers + `TooltipHost`)
+- [x] Migrate `src/js/ui/details-panel.js` → `src/ui/details/DetailsPanel.ts` (typed `L.Control`)
+- [x] Integrate Core's `ScoringTable` and `ShardJumpGrouper`, driving scores natively from `SiteState` / `SiteAnalysis` (omit scores when wave states are absent or season points are not required, removing the legacy `SeasonDataStore` `fullEvent.scores` bridge and `getScoresText` pre-event workaround)
+- [x] Wire interactive Wave summary, Goal, and Link scoring breakdown popover tooltips (`TooltipHost`)
+- [x] Add minimal CSS alignment in `src/assets/main.css` so Core's `display.css` scoring table and popovers render cleanly in the details panel (full theme engine deferred to `v2.1+`)
 
 ### Phase 5d: Season & Site Map Layers (Geographic Canvas)
 - [ ] Migrate `src/js/ui/series-renderer.js` → `src/ui/layers/SeasonLayer.ts` (consuming `SiteState`, Core `calculateSitePhase`, and Core `SiteTooltip` with injected `ConfigRegistry`, `SeasonDataStore`, and `Router`)
 - [ ] Migrate `src/js/ui/site-renderer.js` → `src/ui/layers/SiteLayer.ts` & `WaveLayer.ts` (consuming `SiteState` / `analysis.shardPaths` directly and binding Core `PortalTooltip` and `PathTooltip`)
-- [ ] Trim dead glue in `UIController.ts` as layers adopt injected dependencies (no full controller rewrite)
+- [ ] Turn the ornamented portals indicator in `DetailsPanel` into an ornament visibility toggle button (for sites with >10 ornamented portals, matching the default-visibility threshold) and remove the redundant site shard/wave menu (`getSiteControl` / `ingress-wave-control`)
+- [ ] Elevate `.site-status-badge` styles into Core `display.css`, refine post-event `calculateSitePhase` around the 24h `staleMs` boundary (`actual > 0 && nowMs >= staleMs` → `Complete`; guard `expected > 0`), and replace the inline countdown in `siteDetails.ts` with non-`Complete` status badges
+- [ ] Trim dead glue in `UIController.ts` as layers adopt injected dependencies (move `subscribeHoveredSite` into `SeasonLayer.ts`, wrap `onViewChange` with `try/catch` + sequence guard, and remove the partial `SeasonMetadata` cast — no full controller rewrite)
 
 ### Phase 5e: Custom File Ingestion & Zero-JS Cutover
-- [ ] Migrate `src/js/ui/custom-file-handler.js` → `src/ui/custom/CustomFileHandler.ts` (with injected `SeasonDataStore` and `Router`)
+- [ ] **Decision gate:** Confirm whether the custom upload / custom season feature should be removed for V2.0 (parking a cleaner `SiteState`-JSON import in [future-enhancements.md](./future-enhancements.md) for `v2.1+`) instead of migrating `custom-file-handler.js` and `json-parser-worker.js`
+- [ ] Migrate `src/js/ui/custom-file-handler.js` → `src/ui/custom/CustomFileHandler.ts` (with injected `SeasonDataStore` and `Router`, plus `W2` fixes if kept: avoid dismissing tooltips on custom multi-wave cell taps and wrap `onCustomFileChange` in `try/catch`)
 - [ ] Migrate `src/js/data/json-parser-worker.js` → TypeScript worker instantiating `ConfigRegistry` directly (decide during this slice: Option A mechanical TS port with Temporal + Core `Geo`, or Option B parse via Core `ShardJumpCaptureAdapter` first)
+- [ ] Sanitize/slugify custom uploaded filenames when generating `siteId` (so `SiteId` stays URL- and HTML-attribute-safe without downstream escaping)
 - [ ] Delete `src/config/EventConfig.ts` singleton, `registerLegacyRouter`/`navigate` in `src/routing/Router.ts`, and `adaptSiteStateToLegacy` + all `@deprecated` legacy helpers/singleton in `src/data/SeasonDataStore.ts`
 - [ ] Delete `src/js/` (`date-helpers.js` and all remaining legacy JS files), set `"allowJs": false` in `tsconfig.json` (scoping `include` to `scripts/**/*.ts`), and run `npm run validate`
 
@@ -279,6 +283,7 @@ Measured across all 10 generated V2 season JSON files (`gen/data/*.json`: 256 si
 - [ ] Refactor `ShardMove.scoredRules` into an in-memory `Map<ShardMove, string[]>` returned from `LinkScoringEngine.scorePaths()` and passed into `ShardJumpWindowBuilder` inside `SiteStateAnalyser.analyse()`, removing `scoredRules` from persisted `ShardMove`
 - [ ] Update `scripts/generate-year-review.ts` (line 434) from `(move.scoredRules?.length ?? 0) > 0` to `(move.totalPoints ?? 0) > 0`
 - [ ] Review and decide `ShardJumpWindow.points` before Core `v1.0.0` (drop if unneeded, or explicitly retain for future step-by-step replay) and confirm remaining persisted `SiteState` attributes (`dest`, `mismatch`/`invalid`, `centroid`, `lastUpdated`, `SiteStatistics` anomalies, `guid`) stay as designed
+- [ ] **Core scoring analysis & table tidy-up (dedicated slice):** Elevate site-level aggregated scores into `SiteAnalysis` (`SiteStateAnalyser` / `SeasonPointsCalculator`), unify raw vs. scored display in `ScoringTable` (removing duplicated score aggregation in `ScoringTable`, `siteScores.ts`, and `SiteTableComponent.ts`), fold in `W1` (Wave-1-only guard cleanup) and `P1` (omit `seasonPointsResult` when no jump windows exist), add a Core `FactionPoints` defaults helper (`?? 0` cleanup), and remove redundant rounding from `renderInlineScores`
 - [ ] Sync rebuilt Core to siblings and verify `validate` passes in Core, Plugin, and Map
 
 ### Phase 6: Semantic Parity Verification & Testing

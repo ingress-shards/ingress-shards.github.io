@@ -285,19 +285,6 @@ function adaptSiteStateToLegacy(state: SiteState): unknown {
                 }
             }
 
-            const waveScores = { RES: 0, ENL: 0, MAC: 0 };
-            for (const sh of waveShards) {
-                for (const h of sh.history ?? []) {
-                    const action = (h as { action?: string; reason?: string }).action ?? (h as { action?: string; reason?: string }).reason;
-                    if (action === "link") {
-                        const team = (h as { team?: string; align?: string }).team ?? (h as { team?: string; align?: string }).align;
-                        if (team && team in waveScores) {
-                            waveScores[team as keyof typeof waveScores]++;
-                        }
-                    }
-                }
-            }
-
             const waveTargets: { RES: number[]; ENL: number[] } = { RES: [], ENL: [] };
             for (const [idStr, p] of Object.entries(state.telemetry?.portals ?? {})) {
                 const pid = Number(idStr);
@@ -328,32 +315,10 @@ function adaptSiteStateToLegacy(state: SiteState): unknown {
                 shards: waveShards,
                 shardPaths: waveShardPaths,
                 targets: waveTargets,
-                scores: waveScores,
                 counters: waveAnalysis?.statistics ?? emptyWaveCounters,
             };
         })
         : undefined;
-
-    const totalScores = { RES: 0, ENL: 0, MAC: 0 };
-    if (waves && waves.length > 0) {
-        for (const w of waves) {
-            totalScores.RES += (w.scores?.RES ?? 0);
-            totalScores.ENL += (w.scores?.ENL ?? 0);
-            totalScores.MAC += (w.scores?.MAC ?? 0);
-        }
-    } else {
-        for (const sh of allShards) {
-            for (const h of sh.history ?? []) {
-                const action = (h as { action?: string; reason?: string }).action ?? (h as { action?: string; reason?: string }).reason;
-                if (action === "link") {
-                    const team = (h as { team?: string; align?: string }).team ?? (h as { team?: string; align?: string }).align;
-                    if (team && team in totalScores) {
-                        totalScores[team as keyof typeof totalScores]++;
-                    }
-                }
-            }
-        }
-    }
 
     const counters = state.analysis?.statistics
         ?? { shards: { moving: allShards.length, nonMoving: 0 }, links: 0, paths: 0 };
@@ -361,7 +326,6 @@ function adaptSiteStateToLegacy(state: SiteState): unknown {
     const fullEvent = {
         shards: allShards,
         shardPaths,
-        scores: totalScores,
         counters,
     };
 

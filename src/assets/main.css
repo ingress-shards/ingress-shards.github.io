@@ -45,6 +45,7 @@ hr.tooltip-sub-divider {
     border-radius: 5px;
     padding: 10px;
     margin: 10px;
+    box-sizing: border-box;
     width: fit-content;
     max-width: 90vw;
     max-height: 80vh;
@@ -53,14 +54,14 @@ hr.tooltip-sub-divider {
     color: #333;
 }
 
+.leaflet-details-panel.is-animating {
+    overflow: hidden;
+}
+
 .details-panel-header {
     display: flex;
     justify-content: space-between;
     align-items: stretch;
-    border-bottom: 1px solid #ccc;
-    padding-bottom: 5px;
-    margin-bottom: 8px;
-    transition: border-bottom 0.3s ease-in-out, padding-bottom 0.3s ease-in-out, margin-bottom 0.3s ease-in-out;
 }
 
 .details-panel-header .details-panel-title {
@@ -79,6 +80,10 @@ hr.tooltip-sub-divider {
     justify-content: center;
 }
 
+.details-panel-flag:empty {
+    display: none;
+}
+
 .details-panel-flag .fi {
     height: 1.6em;
     width: auto;
@@ -91,6 +96,20 @@ hr.tooltip-sub-divider {
     margin: 0;
     text-align: center;
     width: 100%;
+}
+
+.details-panel-header .details-panel-title a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.details-panel-header .details-panel-title a:hover {
+    color: var(--color-signal);
+    text-decoration-style: solid;
 }
 
 .details-panel-toggle {
@@ -108,18 +127,54 @@ hr.tooltip-sub-divider {
 .details-panel-content {
     max-height: 40vh;
     height: auto;
-    overflow-y: scroll;
+    overflow-y: auto;
+    overflow-x: auto;
     scrollbar-width: thin;
-    padding-right: 10px;
-    transition: max-height 0.3s ease-in-out;
+    scrollbar-gutter: stable;
+    border-top: 1px solid #ccc;
+    padding-top: 8px;
+    margin-top: 5px;
+    padding-right: 6px;
 }
 
 .details-panel-content h4 {
     margin: 0;
 }
 
-.details-panel-content span {
+.details-score {
     font-weight: bold;
+}
+
+.details-panel-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+}
+
+.details-meta-date,
+.details-meta-ornaments {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.details-meta-ornaments {
+    gap: 3px;
+    flex-shrink: 0;
+}
+
+.details-meta-icon,
+.details-meta-ornaments .marker-svg-ornament {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.details-custom-upload {
+    margin-bottom: 10px;
 }
 
 .details-panel-footer {
@@ -131,7 +186,6 @@ hr.tooltip-sub-divider {
     padding-top: 5px;
     margin-top: 8px;
     overflow: hidden;
-    transition: max-height 0.3s ease-in-out, margin 0.3s ease-in-out, padding 0.3s ease-in-out, border 0.3s ease-in-out;
 }
 
 .app-version {
@@ -139,6 +193,7 @@ hr.tooltip-sub-divider {
     color: #666;
     font-family: monospace;
     align-self: flex-end;
+    white-space: nowrap;
 }
 
 .app-version a {
@@ -150,25 +205,9 @@ hr.tooltip-sub-divider {
     text-decoration: underline;
 }
 
-.leaflet-details-panel.collapsed .details-panel-header {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    transition: border 0.3s ease-in-out, padding 0.3s ease-in-out, margin 0.3s ease-in-out;
-}
-
-.leaflet-details-panel.collapsed .details-panel-content {
-    max-height: 0px;
-    transition:
-        max-height 0.3s ease-in-out;
-}
-
+.leaflet-details-panel.collapsed .details-panel-content,
 .leaflet-details-panel.collapsed .details-panel-footer {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    max-height: 0px;
-    transition: max-height 0.3s ease-in-out, margin 0.3s ease-in-out, padding 0.3s ease-in-out, border 0.3s ease-in-out;
+    display: none;
 }
 
 .group-header {
@@ -190,6 +229,8 @@ hr.tooltip-sub-divider {
 
 .group-list {
     max-height: 2000px;
+    min-width: 100%;
+    width: max-content;
     overflow: hidden;
     transition: max-height 0.3s ease-in-out, margin 0.3s ease-in-out;
 }
@@ -199,53 +240,122 @@ hr.tooltip-sub-divider {
     margin-top: 0;
 }
 
-.faction-RES {
-    color: var(--color-res);
+/* Minimal light-panel bridge for Core ScoringTable (full theme engine deferred to v2.1+) */
+.leaflet-details-panel .scoring-table {
+    --color-border: #cccccc;
+    --text-primary: #333333;
+    --text-muted: #666666;
+    --color-enl-bg: rgba(3, 220, 3, 0.12);
+    --color-res-bg: rgba(0, 136, 255, 0.12);
+    font-size: 0.85rem;
+    margin-top: 6px;
 }
 
-.faction-ENL {
+.leaflet-details-panel .scoring-table th,
+.leaflet-details-panel .scoring-table td {
+    padding: 3px 5px;
+}
+
+.leaflet-details-panel .scoring-table thead tr:first-child th {
+    background: #eef0f4;
+}
+
+.leaflet-details-panel .scoring-table thead th.faction-enl {
     color: var(--color-enl);
 }
 
-.faction-MAC {
+.leaflet-details-panel .scoring-table thead th.faction-res {
+    color: var(--color-res);
+}
+
+.leaflet-details-panel .scoring-table thead th.faction-mac {
     color: var(--color-mac);
 }
 
-table.ingress-event-scores {
-    border-collapse: collapse;
+.leaflet-details-panel .scoring-table tfoot tr.scoring-footer-divider td {
+    padding: 0;
 }
 
-table.ingress-event-scores td,
-table.ingress-event-scores th {
-    min-width: 40px;
-    text-align: right;
-    padding: 0 5px;
+.leaflet-details-panel .scoring-table tbody tr.scoring-group-divider td {
+    border-top: 2px solid #bbbbbb;
 }
 
-table.ingress-event-scores thead th {
-    text-align: right;
+.leaflet-details-panel .scoring-table.scoring-table-single-wave {
+    border: none;
 }
 
-table.ingress-event-scores tr[data-site-id] {
+.leaflet-details-panel .scoring-table.scoring-table-single-wave thead tr:first-child th:first-child {
+    background: transparent;
+    border-top: none;
+    border-left: none;
+}
+
+.leaflet-details-panel .season-sites-table {
+    --color-mac-bg: rgba(255, 0, 40, 0.12);
+    border: none;
+    margin-top: 4px;
+    margin-bottom: 8px;
+}
+
+.leaflet-details-panel .season-sites-table thead tr:first-child th:first-child {
+    background: transparent;
+    border-top: none;
+    border-left: none;
+}
+
+.leaflet-details-panel .season-sites-table td.season-site-name {
+    text-align: left;
+    white-space: nowrap;
+}
+
+.leaflet-details-panel .season-sites-table col.faction-enl-bg,
+.leaflet-details-panel .season-sites-table col.faction-res-bg,
+.leaflet-details-panel .season-sites-table col.faction-mac-bg {
+    width: 3.5rem;
+}
+
+.leaflet-details-panel .season-sites-table th:not(:first-child),
+.leaflet-details-panel .season-sites-table td:not(:first-child) {
+    width: 3.5rem;
+    white-space: nowrap;
+}
+
+.leaflet-details-panel .season-sites-table td.season-site-name .fi {
+    margin-right: 4px;
+}
+
+.leaflet-details-panel .season-sites-table tbody tr.nav-item {
     cursor: pointer;
 }
 
-table.ingress-event-scores tr[data-site-id]:hover {
-    background-color: rgba(255, 204, 0, 0.05);
+.leaflet-details-panel .season-sites-table tbody tr.nav-item:hover {
+    background-color: rgba(255, 204, 0, 0.12);
 }
 
-table.ingress-event-scores tr.highlight {
-    background-color: rgba(255, 204, 0, 0.05) !important;
-    box-shadow: inset 0 0 0 2px var(--color-signal);
-    transition: background-color 0.2s ease-out, box-shadow 0.2s ease-out;
+.leaflet-details-panel .season-sites-table tbody tr.is-disabled {
+    opacity: 0.55;
 }
 
-table.ingress-event-scores tr.highlight:hover {
-    background-color: rgba(255, 204, 0, 0.1) !important;
+.leaflet-details-panel .details-scoring-wrapper.has-goals .scoring-table {
+    min-width: min(380px, calc(90vw - 40px));
 }
 
-table.ingress-event-scores tfoot {
-    font-weight: bold;
+.leaflet-details-panel .details-scoring-wrapper.is-multi-wave .scoring-table tr,
+.leaflet-details-panel .details-scoring-wrapper.is-multi-wave .scoring-table [data-tooltip-type] {
+    cursor: pointer;
+}
+
+.leaflet-details-panel .details-scoring-wrapper.is-multi-wave .scoring-table tbody tr:not(.is-active-wave):hover {
+    background-color: rgba(255, 204, 0, 0.08);
+}
+
+.leaflet-details-panel .scoring-table tbody tr.is-active-wave {
+    background-color: rgba(255, 204, 0, 0.22);
+}
+
+.leaflet-details-panel .scoring-table tbody tr.is-active-wave td:first-child {
+    box-shadow: inset 4px 0 0 0 var(--color-signal);
+    font-weight: 700;
 }
 
 .tooltip-site .fi {

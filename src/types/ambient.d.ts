@@ -1,7 +1,7 @@
 declare global {
     const __APP_VERSION__: string;
     const __CARTO_API_KEY__: string;
-    const __REVIEW_YEARS__: string[];
+    const __REVIEW_YEARS__: number[];
 }
 
 declare module "*.css";

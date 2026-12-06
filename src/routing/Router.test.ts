@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapState } from "../state/MapState.js";
-import { Router } from "./Router.js";
+import { Router, toSiteNavId } from "./Router.js";
 
 interface MockWindow {
     localStorage: Storage;
@@ -203,9 +203,7 @@ describe("Router", () => {
     });
 
     it("strips matching season prefix in toSiteNavId", () => {
-        const router = new Router(new MapState());
-
-        expect(router.toSiteNavId("2026-apollo", "2026-apollo-helsinki")).toBe("helsinki");
-        expect(router.toSiteNavId("2026-apollo", "other-site")).toBe("other-site");
+        expect(toSiteNavId("2026-apollo", "2026-apollo-helsinki")).toBe("helsinki");
+        expect(toSiteNavId("2026-apollo", "other-site")).toBe("other-site");
     });
 });

@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { setWorkerUrl } from "maplibre-gl";
 import "github-fork-ribbon-css/gh-fork-ribbon.css";
 import "../gen/flag-icons.css";
-import "@ingress-shards/ingress-events-core/visuals/visuals.css";
+import "@ingress-shards/ingress-events-core/visuals/index.css";
 import "./assets/main.css";
 
 import eventBlueprints from "@ingress-shards/ingress-events-core/conf/event_blueprints.json";
@@ -21,7 +21,9 @@ import { registerLegacyRouter, Router } from "./routing/Router.js";
 import { MapState } from "./state/MapState.js";
 import { initTouchSuppression } from "./ui/touchSupport.js";
 import { MapManager } from "./ui/map/MapManager.js";
+import { DetailsPanel } from "./ui/details/DetailsPanel.js";
 import { UIController } from "./ui/UIController.js";
+import { handleCustomFile } from "./js/ui/custom-file-handler.js";
 
 setWorkerUrl(new URL("/js/maplibre-gl-worker.mjs", window.location.origin).href);
 
@@ -48,6 +50,17 @@ class IngressShardsMap {
             initTouchSuppression();
             this.router.start();
             const map = this.mapManager.initMap();
+            const detailsPanel = new DetailsPanel(
+                {
+                    configRegistry: this.configRegistry,
+                    dataStore: seasonDataStore,
+                    mapState: this.mapState,
+                    router: this.router,
+                    onCustomFileChange: handleCustomFile,
+                },
+                { position: "bottomright", collapsed: true }
+            );
+            map.addControl(detailsPanel);
             const controller = new UIController(
                 map,
                 this.configRegistry,

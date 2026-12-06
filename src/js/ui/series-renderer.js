@@ -1,7 +1,7 @@
 import * as L from "leaflet";
 import { addEventInteraction } from "../../ui/touchSupport.js";
 import { navigate } from "../../routing/Router.js";
-import { getScoresText } from "./site-renderer.js";
+import { resolveSiteOutcome, resolveSiteScores, renderInlineScores } from "../../ui/details/siteScores.js";
 import { getSeasonMetadata, getSeasonGeocode, getSiteData, getAllSeasonIds, CUSTOM_SEASON_ID } from "../../data/SeasonDataStore.js";
 import { formatDate, formatDuration, renderFlagIcon, renderSiteMarker } from "@ingress-shards/ingress-events-core";
 import { fromString as zdtFromString, add as zdtAdd, compare as zdtCompare } from "temporal-polyfill/fns/ZonedDateTime";
@@ -18,16 +18,6 @@ L.Icon.Default.mergeOptions({
     iconUrl: 'images/markers/marker-icon.png',
     shadowUrl: 'images/markers/marker-shadow.png',
 });
-
-function getOutcome(siteData) {
-    const scores = siteData?.fullEvent?.scores;
-    if (!scores) return 'NONE';
-    if (scores.RES > scores.ENL) return 'RES';
-    if (scores.ENL > scores.RES) return 'ENL';
-    if (scores.RES > 0 || scores.ENL > 0) return 'TIE';
-    return 'NONE';
-}
-
 
 function isEventActive(site) {
     const durationMins = getConfigRegistry().getSiteActiveDurationMinutes(site.id);
@@ -62,7 +52,7 @@ async function renderSeriesLayer(seriesId) {
 
         if (hasFragments) {
             // Outcome phase: Shard jump data is available
-            outcome = getOutcome(siteData);
+            outcome = resolveSiteOutcome(siteData);
             phaseClass = `is-phase-outcome outcome-${outcome.toLowerCase()}`;
         } else if (isEventActive(site)) {
             // Active phase: Event is happening now
@@ -126,7 +116,8 @@ async function renderSeriesLayer(seriesId) {
             Type: ${getConfigRegistry().blueprints.events[site.eventType].label}<br />`;
 
         if (siteData) {
-            const scoresText = await getScoresText({ seriesId, siteId: site.id, siteData, type: 'full' });
+            const scores = resolveSiteScores(siteData);
+            const scoresText = scores ? renderInlineScores(scores, "full") : "";
             if (scoresText) {
                 siteTooltip += scoresText;
             } else if (hasOrnaments) {
@@ -193,84 +184,6 @@ export function getSeriesControl() {
     return L.control.layers(controlLayers, {}, { collapsed: true, position: "topleft" });
 }
 
-export async function getDetailsPanelContent(seriesId) {
-    const metadata = getSeasonMetadata(seriesId);
-    const geocode = getSeasonGeocode(seriesId);
-
-    if (!metadata || !geocode || !geocode.sites) {
-        return { title: metadata?.name ? `${metadata.name} Season` : 'Details', content: '<p><em>Season information not available.</em></p>' };
-    }
-
-    const sites = Object.values(geocode.sites);
-    const sitesByEventType = sites.reduce((groups, site) => {
-        const eventType = site.eventType || 'Other';
-        if (!groups[eventType]) groups[eventType] = [];
-        groups[eventType].push(site);
-        return groups;
-    }, {});
-
-    const eventBrands = getConfigRegistry().blueprints.events;
-    const typeOrder = Object.keys(eventBrands);
-
-    let content = '';
-    if (metadata.year) {
-        const yearStr = String(metadata.year);
-        const hasReview = typeof __REVIEW_YEARS__ !== 'undefined' && __REVIEW_YEARS__.includes(yearStr);
-        const yearHtml = hasReview
-            ? `<a href="review/${yearStr}/" target="_blank" rel="noopener noreferrer">${yearStr}</a>`
-            : yearStr;
-        content += `Year: ${yearHtml}<br />`;
-    }
-    if (metadata.overviewUrl) {
-        content += `<a href="${metadata.overviewUrl}" target="_blank">Season Overview</a><br /><br />`;
-    }
-
-    content += `<div class="series-sites-list">`;
-
-    for (const eventType of typeOrder) {
-        if (sitesByEventType[eventType]) {
-            const sitesOfEventType = sitesByEventType[eventType];
-
-            content += `<h4 class="group-header group-toggle">
-                    <span class="toggle-icon">▶</span>
-                    ${sitesOfEventType.length} ${eventBrands[eventType].label} Sites</h4>`;
-            content += `<div class="group-list collapsed-group">`;
-
-            for (const site of sitesOfEventType) {
-                const flag = renderFlagIcon(site.country_code);
-                const siteUrl = `#/${metadata.id}/${site.id.replace(metadata.id + "-", "")}`;
-
-                const siteData = await getSiteData(metadata.id, site.id);
-                const scoresText = await getScoresText({
-                    seriesId: metadata.id,
-                    siteId: site.id,
-                    siteData,
-                    type: 'simple',
-                    timezone: site.timezone
-                });
-                content += `
-                        <button 
-                                class="nav-item"
-                                data-route="${siteUrl}"
-                                data-site-id="${site.id}"
-                                id="${site.id}"
-                                ${!siteData ? 'disabled="disabled"' : ''}>
-                            ${flag} ${site.name}
-                        </button>
-                        ${scoresText && ` ${scoresText}`}<br />`;
-            }
-            content += `</div> `;
-        }
-    }
-
-    return {
-        title: `${metadata.name} Season`,
-        flagHtml: '',
-        content,
-        footer: sites.length > 0 ? 'Select a specific site for details.' : 'No Sites found.',
-    };
-}
-
 function getMarkerBySiteId(seriesLayer, siteId) {
     if (!seriesLayer) return null;
 
@@ -283,16 +196,12 @@ function getMarkerBySiteId(seriesLayer, siteId) {
     return foundLayer;
 }
 
-export function setupMarkerHover(seriesLayer) {
-    const buttons = document.querySelectorAll('.details-panel-content .nav-item');
-
-    buttons.forEach(button => {
-        const siteId = button.dataset.siteId;
-
-        const targetMarker = getMarkerBySiteId(seriesLayer, siteId);
-        if (targetMarker) {
-            button.addEventListener('mouseover', () => { targetMarker.openTooltip(); });
-            button.addEventListener('mouseout', () => { targetMarker.closeTooltip(); });
-        }
-    });
+export function setHoveredSiteMarker(seriesLayer, previousSiteId, nextSiteId) {
+    if (!seriesLayer) return;
+    if (previousSiteId && previousSiteId !== nextSiteId) {
+        getMarkerBySiteId(seriesLayer, previousSiteId)?.closeTooltip();
+    }
+    if (nextSiteId) {
+        getMarkerBySiteId(seriesLayer, nextSiteId)?.openTooltip();
+    }
 }

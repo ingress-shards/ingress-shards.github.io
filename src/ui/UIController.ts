@@ -2,20 +2,16 @@ import type * as L from "leaflet";
 import type { ConfigRegistry, SeasonId, SeasonMetadata, SiteId } from "@ingress-shards/ingress-events-core";
 import {
     refreshSeriesLayer,
-    getDetailsPanelContent as getSeriesDetailsContent,
-    setupMarkerHover,
+    setHoveredSiteMarker,
     getSeriesControl,
     initSeriesLayers,
 } from "../js/ui/series-renderer.js";
 import {
     getSiteLayers,
-    getDetailsPanelContent as getSiteDetailsContent,
     updateAllPolylineStyles,
     setActiveSiteLayer,
     getSiteControl,
 } from "../js/ui/site-renderer.js";
-import { detailsPanelControl } from "../js/ui/details-panel.js";
-import { handleCustomFile, getDetailsPanelContent as getCustomDetailsContent } from "../js/ui/custom-file-handler.js";
 import { CUSTOM_SEASON_ID, type SeasonDataStore } from "../data/SeasonDataStore.js";
 import type { Router } from "../routing/Router.js";
 import type { MapState, ViewState } from "../state/MapState.js";
@@ -29,10 +25,6 @@ interface TaggedLayer extends L.Layer {
     startShardMotion?: () => void;
 }
 
-interface DetailsPanelInstance extends L.Control {
-    update(content: { title?: string; content: string; footer?: string; flagHtml?: string }): void;
-}
-
 interface SiteLayerEntry {
     id: string;
     layer: L.FeatureGroup;
@@ -40,13 +32,13 @@ interface SiteLayerEntry {
 }
 
 /**
- * Coordinates Leaflet map layers, UI controls, and delegated panel interactions
- * in response to MapState changes.
+ * Coordinates Leaflet map layers and layer controls in response to MapState changes.
  */
 export class UIController {
-    private detailsPanel!: DetailsPanelInstance;
     private seriesControlPanel!: L.Control;
     private waveControlPanel: L.Control | null = null;
+    private activeSeriesLayer: L.FeatureGroup | null = null;
+    private hoveredSiteId: SiteId | undefined;
     private isMapInteractionActive = false;
     private isOrnamentVisible = false;
 
@@ -59,9 +51,6 @@ export class UIController {
     ) {}
 
     public init(): void {
-        this.detailsPanel = detailsPanelControl({ position: "bottomright", collapsed: true }) as DetailsPanelInstance;
-        this.map.addControl(this.detailsPanel);
-
         initSeriesLayers();
         this.seriesControlPanel = getSeriesControl();
         this.map.addControl(this.seriesControlPanel);
@@ -75,6 +64,11 @@ export class UIController {
 
         this.mapState.subscribeLayerPreferences((preferences) => {
             this.isOrnamentVisible = Boolean(preferences.ornaments);
+        });
+
+        this.mapState.subscribeHoveredSite((siteId) => {
+            setHoveredSiteMarker(this.activeSeriesLayer, this.hoveredSiteId, siteId);
+            this.hoveredSiteId = siteId;
         });
 
         this.mapState.subscribeView((view) => {
@@ -104,25 +98,13 @@ export class UIController {
 
         await this.dataStore.getSeasonData(seasonId);
         const seriesLayer = await refreshSeriesLayer(seasonId);
+        this.activeSeriesLayer = (seriesLayer as L.FeatureGroup | undefined) ?? null;
         if (seriesLayer && !this.map.hasLayer(seriesLayer)) {
             this.map.addLayer(seriesLayer);
         }
 
         const metadata = this.getSeasonMetadata(seasonId);
         document.title = `${metadata?.name} Season | Ingress Shards Map`;
-
-        let detailsPanelContent = await getSeriesDetailsContent(seasonId);
-        if (seasonId === CUSTOM_SEASON_ID) {
-            const customDetailsContent = getCustomDetailsContent();
-            detailsPanelContent = {
-                ...detailsPanelContent,
-                title: customDetailsContent.title,
-                content: customDetailsContent.content + "<br />" + detailsPanelContent.content,
-            };
-        }
-        this.detailsPanel.update(detailsPanelContent);
-
-        setupMarkerHover(seriesLayer);
 
         const flyAction = (): void => {
             this.map.flyTo(GLOBE_CENTER, this.map.getMinZoom(), { duration: 1 });
@@ -170,7 +152,6 @@ export class UIController {
         const seasonMetadata = this.getSeasonMetadata(seasonId);
         const siteName = this.configRegistry.getSiteConfig(siteId)?.geocode.name;
         document.title = `${seasonMetadata?.name}: ${siteName} | Ingress Shards Map`;
-        this.detailsPanel.update(await getSiteDetailsContent(seasonId, siteId, waveId));
 
         let siteBounds: L.LatLngBounds | null = null;
         if (targetLayerDetails && targetLayerDetails.layer.getLayers().length > 0) {
@@ -253,49 +234,12 @@ export class UIController {
                 this.isMapInteractionActive = false;
             }, 1000);
         });
-
-        const panelContainer = this.detailsPanel.getContainer();
-        if (!panelContainer) return;
-
-        panelContainer.addEventListener("click", (e: MouseEvent) => {
-            if (!(e.target instanceof Element)) return;
-
-            const navTarget = e.target.closest<HTMLElement>(".nav-item");
-            if (navTarget?.dataset.route) {
-                e.preventDefault();
-                e.stopPropagation();
-                this.router.navigate(navTarget.dataset.route);
-                return;
-            }
-
-            const rowTarget = e.target.closest<HTMLElement>("tr");
-            if (
-                rowTarget &&
-                rowTarget.closest("table.ingress-event-scores") &&
-                rowTarget.dataset.seriesId &&
-                rowTarget.dataset.siteId
-            ) {
-                e.preventDefault();
-                e.stopPropagation();
-
-                const { seriesId, siteId, waveId } = rowTarget.dataset;
-                const url = waveId ? `#/${seriesId}/${siteId}/${waveId}` : `#/${seriesId}/${siteId}`;
-                this.router.navigate(url);
-            }
-        });
-
-        panelContainer.addEventListener("change", (e: Event) => {
-            if (!(e.target instanceof Element)) return;
-            const fileInput = e.target.closest(`#${CUSTOM_SEASON_ID}-file-input`);
-            if (fileInput) {
-                e.preventDefault();
-                e.stopPropagation();
-                void handleCustomFile(e);
-            }
-        });
     }
 
     private cleanupLayers(target: { seriesId?: string; siteId?: string; waveId?: string }): void {
+        if (!target.seriesId) {
+            this.activeSeriesLayer = null;
+        }
         this.map.eachLayer((layer) => {
             const tagged = layer as TaggedLayer;
             switch (tagged._layerType) {

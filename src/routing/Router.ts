@@ -82,15 +82,15 @@ export class Router {
     private serialiseHash(view: ViewState): string {
         if (!view.seasonId) return "#/";
         if (!view.siteId) return `#/${view.seasonId}`;
-        const siteNavId = this.toSiteNavId(view.seasonId, view.siteId);
+        const siteNavId = toSiteNavId(view.seasonId, view.siteId);
         if (!view.waveId) return `#/${view.seasonId}/${siteNavId}`;
         return `#/${view.seasonId}/${siteNavId}/${view.waveId}`;
     }
+}
 
-    public toSiteNavId(seasonId: SeasonId, siteId: SiteId): string {
-        const prefix = `${seasonId}-`;
-        return siteId.startsWith(prefix) ? siteId.slice(prefix.length) : siteId;
-    }
+export function toSiteNavId(seasonId: SeasonId, siteId: SiteId): string {
+    const prefix = `${seasonId}-`;
+    return siteId.startsWith(prefix) ? siteId.slice(prefix.length) : siteId;
 }
 
 /**

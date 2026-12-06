@@ -44,6 +44,17 @@ This document tracks technical improvements, feature backlog items, and architec
 - **Target Enhancement (`v2.1+`)**:
   - Design and implement a consolidated settings/hamburger menu absorbing base maps, overlays, theme switcher (`System` / `Dark` / `Light`), and GitHub/about link to declutter map corners on desktop and mobile.
 
+### Season / Anomaly Badges in Details Panel Header
+- **Context**: Currently the `DetailsPanel` header shows a country flag on site views and plain text on season views. Displaying the official Ingress season/anomaly badge artwork in the panel header would give seasons and anomaly sites stronger visual identity.
+- **Target Enhancement (`v2.1+`)**:
+  - Investigate sourcing, sizing, and asset ownership (Map repo vs. Core visuals) for season/anomaly badges.
+  - Render the matching badge in the `DetailsPanel` header on season and/or site views without breaking compact mobile layout or collapse animation.
+
+### Deferred / Faded Portal Rendering During Site Zoom Transitions
+- **Context**: When zooming from the season view into a specific site, portal markers (blue/green/orange) appear immediately while the map is still flying/zooming in, which looks cluttered during the transition.
+- **Target Enhancement (`v2.1+`)**:
+  - Defer mounting or keep site portal/shard panes hidden until Leaflet's zoom/pan transition finishes (`moveend` / `zoomend`), then fade them in cleanly once the map reaches its final zoomed view.
+
 ### Optional UI Templating Library (`lit-html`) Evaluation
 - **Context**: Deferred from initial V2 cut (`Phase 5c`), where framework-free TypeScript aligns naturally with Core's pure HTML renderers and `TooltipHost`.
 - **Target Enhancement (`v2.1+`)**:

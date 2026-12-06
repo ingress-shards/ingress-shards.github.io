@@ -131,4 +131,61 @@ describe("MapState", () => {
         expect(() => state.setView({ seasonId: "2026-apollo" })).not.toThrow();
         expect(state.getView()).toEqual({ seasonId: "2026-apollo" });
     });
+
+    it("returns unsubscribe functions from subscribeView and subscribeLayerPreferences", () => {
+        const state = new MapState();
+        const receivedViews: ViewState[] = [];
+        const receivedPrefs: LayerPreferences[] = [];
+
+        const unsubView = state.subscribeView((view) => receivedViews.push(view));
+        const unsubPrefs = state.subscribeLayerPreferences((prefs) => receivedPrefs.push(prefs));
+
+        state.setView({ seasonId: "2026-apollo" });
+        state.setLayerPreferences({ ornaments: true });
+
+        unsubView();
+        unsubPrefs();
+
+        state.setView({ seasonId: "2025-beta" });
+        state.setLayerPreferences({ elevation: true });
+
+        expect(receivedViews).toEqual([{}, { seasonId: "2026-apollo" }]);
+        expect(receivedPrefs).toEqual([{}, { ornaments: true }]);
+    });
+
+    it("tracks ephemeral hoveredSiteId in memory without persisting to localStorage", () => {
+        const state = new MapState();
+        const received: Array<string | undefined> = [];
+
+        const unsubscribe = state.subscribeHoveredSite((siteId) => received.push(siteId));
+
+        state.setHoveredSite("2026-apollo-helsinki");
+        state.setHoveredSite("2026-apollo-helsinki");
+        state.setHoveredSite("2026-apollo-tokyo");
+        state.setHoveredSite(undefined);
+
+        unsubscribe();
+        state.setHoveredSite("2026-apollo-zurich");
+
+        expect(received).toEqual([
+            undefined,
+            "2026-apollo-helsinki",
+            "2026-apollo-tokyo",
+            undefined,
+        ]);
+        expect(state.getHoveredSite()).toBe("2026-apollo-zurich");
+        expect(storage.length).toBe(0);
+    });
+
+    it("clears hoveredSiteId automatically when setView changes the active view", () => {
+        const state = new MapState();
+        const received: Array<string | undefined> = [];
+
+        state.subscribeHoveredSite((siteId) => received.push(siteId));
+        state.setHoveredSite("2026-apollo-helsinki");
+        state.setView({ seasonId: "2026-apollo", siteId: "2026-apollo-helsinki" });
+
+        expect(state.getHoveredSite()).toBeUndefined();
+        expect(received).toEqual([undefined, "2026-apollo-helsinki", undefined]);
+    });
 });
