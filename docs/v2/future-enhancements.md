@@ -18,13 +18,12 @@ This document tracks technical improvements, feature backlog items, and architec
 
 ## 2. Custom Season & User Experience
 
-### Full Custom Season Processing via Core Engine
-- **Context**: Currently, user-dropped files in `custom-file-handler.js` parse through `json-parser-worker.js`, which already invokes Core's `DataIngestionPipeline` but retains legacy fragment-clustering helpers (`getCoordsForFragment`, `getFragmentSpawnTimeMs`, `calculateCentroid`). Furthermore, `SeasonDataStore.ts` maintains a static stub for `CUSTOM_SEASON_ID` (`custom`) that relies on ad-hoc worker site registration.
-- **Target Enhancement**:
-  - Replace the legacy worker with a TypeScript worker or service utilizing Core's `DataIngestionPipeline`.
-  - Dynamically register uploaded season metadata, geocodes, and timeline blueprints into `ConfigRegistry` (e.g. via a dedicated `registerSite(siteConfig: SiteConfig)` method on `ConfigRegistry`).
-  - Support multi-file batch drag-and-drop (e.g., dropping discovery, target portals, and shard jump logs simultaneously to synthesize an ad-hoc custom event site).
-  - Enable local export of the synthesized site state to JSON directly from the map UI.
+### Custom Season & SiteState JSON Import (`v2.1+`)
+- **Context**: Legacy custom upload (`custom-file-handler.js`, `json-parser-worker.js`, and the `CUSTOM_SEASON_ID` stub) was removed in V2.0 (`Phase 5i`) so the Zero-JS cutover could finish cleanly without porting ad-hoc fragment clustering.
+- **Target Enhancement (`v2.1+`)**:
+  - Support direct import of canonical Core `SiteState` JSON exports (e.g., exported from `iitc-plugin-site-observer`) alongside multi-file raw observation batch ingestion via Core's `DataIngestionPipeline` in a typed TypeScript worker/service.
+  - Dynamically register uploaded season metadata, geocodes, and timeline blueprints into `ConfigRegistry` via `registerSite(siteConfig: SiteConfig)` with URL- and HTML-attribute-safe `siteId` slugification.
+  - Enable local export of synthesized `SiteState` JSON directly from the map UI.
 
 ---
 

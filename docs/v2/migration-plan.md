@@ -51,16 +51,16 @@ main (v1.42.x) ──┬──────────────────�
 To maintain development velocity and avoid throwaway work, TypeScript is adopted **incrementally** across the phases:
 
 ```
-[Phase 1-2: Setup & TS] ──> [Phase 3: Pipeline] ──> [Phase 4: Utilities] ──> [Phase 4a: Glue in TS] ──> [Phase 5a-5f: UI, Cutover & Core Cleanup] ──> [Phase 6-7: Parity & Release]
- feat/v2-core-integration    process-season-data.ts  Prune math/constants     index, router, map,        5a: Core Elevation (Tooltips/Date)           verify-v1-v2-parity.ts
- EventConfig, SeasonDataStore Prune data-processor.js  (date-helpers -> Ph 5)   events, controller in TS   5b-1..2: Leaf Utils & Elevation              Core v1.0.0 → Plugin → Map v2.0.0
+[Phase 1-2: Setup & TS] ──> [Phase 3: Pipeline] ──> [Phase 4: Utilities] ──> [Phase 4a: Glue in TS] ──> [Phase 5a-5j: Core Contracts, Layers & Cutover] ──> [Phase 6-7: Parity & Release]
+ feat/v2-core-integration    process-season-data.ts  Prune math/constants     index, router, map,        5a: Core Elevation (Tooltips/Date)                   verify-v1-v2-parity.ts
+ EventConfig, SeasonDataStore Prune data-processor.js  (date-helpers -> 5i)     events, controller in TS   5b-1..2: Leaf Utils & Elevation                      Core v1.0.0 → Plugin → Map v2.0.0
                                                                                                          5c: DetailsPanel & Core ScoringTable
-                                                                                                         5d: Map Layers (Season/Site/Wave)
-                                                                                                         5e: Custom Upload & Zero-JS Cutover
-                                                                                                         5f: Core Pre-v1.0.0 Schema & Deprecated Cleanup
+                                                                                                         5d–5e: Core Scoring & Phase/Status Badges
+                                                                                                         5f–5h: SeasonLayer, Ornament Toggle & Site/Wave Layers
+                                                                                                         5i–5j: Zero-JS Cutover & Core Pre-v1.0.0 Schema
 ```
 
-> **Scope Trim Note:** Formerly planned Phase 5b-3 (Theming & Base-Layer Sync), old Phase 5e (Consolidated Hamburger Controls Menu), `lit-html` evaluation, and the IITC Plugin UI component refactor are deferred to post-V2 (`v2.1+`) in [Potential Future Enhancements](./future-enhancements.md) so `v2.0.0` stays focused on Core integration and TypeScript cutover.
+> **Scope Trim Note:** Formerly planned Phase 5b-3 (Theming & Base-Layer Sync), old Phase 5e (Consolidated Hamburger Controls Menu), **Custom Upload / Custom Season** (replacing the legacy JS worker with a clean `SiteState`-JSON import in `v2.1+`), `lit-html` evaluation, and the IITC Plugin UI component refactor are deferred to post-V2 (`v2.1+`) in [Potential Future Enhancements](./future-enhancements.md) so `v2.0.0` stays focused on Core integration and TypeScript cutover.
 
 1. **Phase 1 (Setup & Branching):**
    - Create long-lived integration branch `feat/v2-core-integration` from `main`, configure `.npmrc`, and align `@ingress-shards/ingress-events-core` and `temporal-polyfill` across sibling repositories.
@@ -85,7 +85,7 @@ To maintain development velocity and avoid throwaway work, TypeScript is adopted
    - Replace `src/js/shared/math-helpers.js` usages with Core `Geo`.
    - Replace hardcoded palettes and constants in `constants.js` with canonical exports from `@ingress-shards/ingress-events-core` and prune `constants.js`.
    - Replace `event-helpers.js` with direct reads of `siteConfig.timeline.activeDurationMinutes` via `ConfigRegistry`.
-   - (`src/js/shared/date-helpers.js` migration is deferred to Phase 5a/5e.)
+   - (`src/js/shared/date-helpers.js` migration/removal is deferred to Phase 5a/5i.)
 5. **Phase 4a (Glue & Infrastructure Review & TypeScript Migration):**
    - Add `@types/leaflet` and ambient declarations (`src/types/ambient.d.ts`) for Webpack globals, CSS/asset imports, and untyped Leaflet plugins.
    - Implement typed observable `MapState` (`src/state/MapState.ts`) with independent `localStorage` persistence.
@@ -95,11 +95,15 @@ To maintain development velocity and avoid throwaway work, TypeScript is adopted
    - **Phase 5b-1 (Leaf Utilities, Marker Templates & Panes)**: Standardize Core's `src/visuals/templates/` on `render*` functions (`renderSiteMarker`, `renderExportIcon`, `renderOrnamentIcon`, `renderOrnamentPortal`, `renderTargetOrnament`, `renderFlagIcon`) with zero inline styles, consume them in Map & Plugin, export typed `MAP_PANES` constants, deduplicate Core `visuals.css` marker/radar styles, and delete `ui-formatters.js` & `marker-template.js`.
    - **Phase 5b-2 (Elevation Overlay Refactor)**: Split `elevation.js` & `ElevationOverlay.ts` into `elevationMath.ts`, `elevationRange.ts`, `ElevationLegend.ts`, and `ElevationOverlay.ts`; delegate Terrarium decoding, tile reads, and hillshade intensity to `leaflet-relief`, fix single-fetch DEM sampling, `tileunload` eviction, and official `leaflet-relief` types.
    - **Phase 5c (Details Panel & Core Scoring Views)**: Stay framework-free TS (no `lit-html`), migrate `DetailsPanel.ts` as a typed `L.Control`, wire Core `ScoringTable`, `ShardJumpGrouper`, and interactive popovers directly from `SiteState`, and apply a minimal CSS bridge in `main.css` for Core's `display.css`.
-   - **Phase 5d (Season & Site Map Layers)**: Migrate `SeasonLayer.ts`, `SiteLayer.ts`, and `WaveLayer.ts` to TypeScript consuming `SiteState` directly and binding Core's unified tooltips (`SiteTooltip`, `PortalTooltip`, `PathTooltip`); apply light glue cleanup in `UIController.ts`.
-   - **Phase 5e (Custom File Ingestion & Zero-JS Cutover)**: Port `custom-file-handler.js` and `json-parser-worker.js` to TypeScript (deciding clustering Option A vs B during this slice), remove `EventConfig.ts`, `Router.ts` legacy shims, `adaptSiteStateToLegacy` & `@deprecated` helpers in `SeasonDataStore.ts`, `date-helpers.js`, and `src/js/`, and set `allowJs: false` in `tsconfig.json`.
-   - **Phase 5f (Core Pre-`v1.0.0` Schema & Deprecated Cleanup)**: Remove deprecated Core exports (`FactionMetadata`, `FACTIONS`, `FACTION_COLORS`), refactor `ShardMove.scoredRules` into an in-memory analysis map, review/decide `ShardJumpWindow.points`, and verify kept persisted `SiteState` attributes across all 10 seasons.
+   - **Phase 5d (Core Scoring Analysis & `ScoringTable` Tidy-Up)**: Elevate site-level aggregated scores into `SiteAnalysis`, fix `P1` & `W1`, unify raw vs. scored display in `ScoringTable`, add a Core `FactionPoints` defaults helper, and remove duplicated score aggregation across Core `SiteTooltip`, Map `siteScores.ts`/`seasonDetails.ts`, and Plugin `SiteTableComponent` (2 planned checkpoints: Core pipeline → display & consumers).
+   - **Phase 5e (Core Site Phase Refinement & Status Badges)**: Refine post-event `calculateSitePhase` (`expected > 0` guard; `actual > 0 && nowMs >= staleMs` → `Complete`), elevate `.site-status-badge` CSS and a shared badge renderer into Core, and replace inline countdown text in Map `siteDetails.ts` with non-`Complete` status badges.
+   - **Phase 5f (`SeasonLayer.ts` & `UIController` Season Glue)**: Polish Core `SiteTooltip` (`.faction-*` classes + `escapeHtml` + `calculateSitePhase`), migrate `series-renderer.js` → `SeasonLayer.ts` (owning `subscribeHoveredSite`), and apply light `UIController.ts` cleanup (`W4` `onViewChange` `try/catch` + sequence guard).
+   - **Phase 5g (`DetailsPanel` Ornament Toggle & Drop Site Control)**: Convert the `DetailsPanel` ornamented portals indicator (>10 portals) into a visibility toggle button synced via `MapState`, and remove `getSiteControl`, `waveControlPanel`, and `.ingress-wave-control` before migrating `site-renderer.js`.
+   - **Phase 5h (`SiteLayer.ts` & `WaveLayer.ts`)**: Polish Core `PortalTooltip` / `PathTooltip` (`.faction-*` classes, `escapeHtml`, wave-scoped `targetFaction`), migrate `site-renderer.js` → `SiteLayer.ts` & `WaveLayer.ts` (with pure motion/dash-array helpers), and delete `site-renderer.js`.
+   - **Phase 5i (Remove Custom Upload & Zero-JS Cutover)**: Remove legacy Custom Upload / `CUSTOM_SEASON_ID` branches (eliminating `S2`, `W2`, and the last 3 ESLint `Date` warnings), delete `EventConfig.ts`, legacy `Router.ts` / `SeasonDataStore.ts` shims, and `src/js/`, and set `"allowJs": false` in `tsconfig.json`.
+   - **Phase 5j (Core Pre-`v1.0.0` Schema & Deprecated Cleanup)**: Remove deprecated Core aliases (`FactionMetadata`, `FACTIONS`, `FACTION_COLORS`), move `ShardMove.scoredRules` to an in-memory analysis `Map`, drop unread `ShardJumpWindow.points`, update `generate-year-review.ts`, and verify kept persisted `SiteState` attributes across all 10 seasons.
 7. **Phase 6 (Semantic Parity Verification & Testing):**
-p   - Implement `scripts/verify-v1-v2-parity.ts` to verify the 5 Domain Invariants (site/wave scores, portal & target counts, shard paths & moves, jump windows, and site statistics) across all 10 historical seasons (`2024-erasedmem` through `2026-cygnus`) and perform visual spot-checks on Anomaly, Skirmish, Storm, and StandBy archetype sites.
+   - Implement `scripts/verify-v1-v2-parity.ts` to verify the 5 Domain Invariants (site/wave scores, portal & target counts, shard paths & moves, jump windows, and site statistics) across all 10 historical seasons (`2024-erasedmem` through `2026-cygnus`) and perform visual spot-checks on Anomaly, Skirmish, Storm, and StandBy archetype sites.
 8. **Phase 7 (Cross-Repo Release & Cutover to V2):**
    - Release Core `v1.0.0` (`feat/map-v2-alignment` → `main`), bump Plugin to `^1.0.0` and release, bump Map to `^1.0.0`, drop `tsconfig.json` sibling `paths` override, run final `npm run validate`, merge `feat/v2-core-integration` to `main`, and cut `v2.0.0`.
 
@@ -139,7 +143,7 @@ Full `light` / `dark` / `system` theme switching, `ThemeManager`, base-map curat
 | :--- | :--- | :--- | :--- |
 | **Geocoding & Location Cache** | `scripts/geocode.py`, `requirements.txt`, `cache.sqlite` | `@ingress-shards/ingress-events-core/conf/season_geocode.json` | **Completely eliminated in Map.** Geocoding is maintained upstream in Core with CI sqlite cache. Map drops Python toolchain and cache. |
 | **Event Timeline & Durations** | Custom minute calculations in `event-helpers.js` | `SiteTimeline.activeDurationMinutes` & `getSiteActiveDurationMinutes()` | Precalculated in Core's `ConfigRegistry`. Direct property read. |
-| **Event Configuration** | `conf/event_blueprints.json`, `conf/series_metadata.json` | `ConfigRegistry`, `@ingress-shards/ingress-events-core/conf/*` | Injected `ConfigRegistry` instance (replacing the transitional `src/config/EventConfig.ts` singleton in Phase 5e). Direct typed access. |
+| **Event Configuration** | `conf/event_blueprints.json`, `conf/series_metadata.json` | `ConfigRegistry`, `@ingress-shards/ingress-events-core/conf/*` | Injected `ConfigRegistry` instance (replacing the transitional `src/config/EventConfig.ts` singleton in Phase 5i). Direct typed access. |
 | **Data Store & Cache** | `src/js/data/data-store.js` (series-centric) | `src/data/SeasonDataStore.ts` (season-centric) | Typed runtime cache storing `SeasonConfig` and lazily fetching `data/{seasonId}.json`. No legacy aliases. |
 | **Data Processing** | `src/js/data/shard-jumps/data-processor.js` | `DataIngestionPipeline`, `SiteStateMerger`, `DefaultPortalMergeStrategy` | Tested portal merging, deduplication, and telemetry adapters. |
 | **Scoring Calculations** | Custom logic in `data-processor.js` | `TargetScoringEngine`, `LinkScoringEngine` | Strict adherence to official Anomaly and Skirmish blueprints. |
@@ -148,7 +152,7 @@ Full `light` / `dark` / `system` theme switching, `ThemeManager`, base-map curat
 | **Math & Geo** | `src/js/shared/math-helpers.js` | `common/Geo.ts`, `common/Math.ts` | E6 integer coordinates, `haversineDistance`, centroids, bounding boxes. |
 | **Visual Tokens & Styling** | Hardcoded colors in CSS & JS | `visuals/Colors.ts`, `visuals/index.css` | Canonical faction colors, tokens, and CSS variables. |
 | **Scoring Table & Tooltips** | `site-renderer.js` (`renderTableScores`) | Core `display/` (`ScoringTable` & breakdown tooltips) | Elevating plugin's `ScoringTableComponent` to Core provides identical rich scoring tables in both siblings. |
-| **In-Browser Uploads** | `src/js/ui/custom-file-handler.js` | `DataObservationAdapter` + `DataIngestionPipeline` | Custom JSON uploads execute the identical pipeline as build-time artifacts. |
+| **In-Browser Uploads** | `src/js/ui/custom-file-handler.js` | Removed in V2.0 (`Phase 5i`) | Legacy `custom-file-handler.js`, `json-parser-worker.js`, and `CUSTOM_SEASON_ID` stubs are removed for V2.0; clean `SiteState`-JSON / Core pipeline import deferred to `v2.1+` in [future-enhancements.md](./future-enhancements.md). |
 
 ---
 
@@ -249,29 +253,47 @@ Full `light` / `dark` / `system` theme switching, `ThemeManager`, base-map curat
 - [x] Wire interactive Wave summary, Goal, and Link scoring breakdown popover tooltips (`TooltipHost`)
 - [x] Add minimal CSS alignment in `src/assets/main.css` so Core's `display.css` scoring table and popovers render cleanly in the details panel (full theme engine deferred to `v2.1+`)
 
-### Phase 5d: Season & Site Map Layers (Geographic Canvas)
-- [ ] Migrate `src/js/ui/series-renderer.js` → `src/ui/layers/SeasonLayer.ts` (consuming `SiteState`, Core `calculateSitePhase`, and Core `SiteTooltip` with injected `ConfigRegistry`, `SeasonDataStore`, and `Router`)
-- [ ] Migrate `src/js/ui/site-renderer.js` → `src/ui/layers/SiteLayer.ts` & `WaveLayer.ts` (consuming `SiteState` / `analysis.shardPaths` directly and binding Core `PortalTooltip` and `PathTooltip`)
-- [ ] Turn the ornamented portals indicator in `DetailsPanel` into an ornament visibility toggle button (for sites with >10 ornamented portals, matching the default-visibility threshold) and remove the redundant site shard/wave menu (`getSiteControl` / `ingress-wave-control`)
-- [ ] Elevate `.site-status-badge` styles into Core `display.css`, refine post-event `calculateSitePhase` around the 24h `staleMs` boundary (`actual > 0 && nowMs >= staleMs` → `Complete`; guard `expected > 0`), and replace the inline countdown in `siteDetails.ts` with non-`Complete` status badges
-- [ ] Trim dead glue in `UIController.ts` as layers adopt injected dependencies (move `subscribeHoveredSite` into `SeasonLayer.ts`, wrap `onViewChange` with `try/catch` + sequence guard, and remove the partial `SeasonMetadata` cast — no full controller rewrite)
+### Phase 5d: Core Scoring Analysis & ScoringTable Tidy-Up (Core → Plugin + Map)
+- [ ] *Checkpoint 1 (Core pipeline & schema):* Elevate site-level aggregated scores into `SiteAnalysis` (`SiteStateAnalyser` / `SeasonPointsCalculator`), omit `seasonPointsResult` when no jump windows exist (`P1`), add a Core `FactionPoints` defaults helper (`?? 0` cleanup), and regenerate Core Zod schemas
+- [ ] *Checkpoint 2 (Display & consumers):* Unify raw vs. scored display in Core `ScoringTable.ts` and remove the Wave-1-only guard (`W1`) so later-wave telemetry renders cleanly
+- [ ] Consume canonical site-level scores in Core `SiteTooltip.ts`, Map `siteScores.ts` / `seasonDetails.ts` (removing redundant rounding in `renderInlineScores`), and Plugin `SiteTableComponent.ts`
+- [ ] Sync rebuilt Core to siblings, regenerate Map `gen/data/*.json`, and verify `validate` passes in Core, Plugin, and Map
 
-### Phase 5e: Custom File Ingestion & Zero-JS Cutover
-- [ ] **Decision gate:** Confirm whether the custom upload / custom season feature should be removed for V2.0 (parking a cleaner `SiteState`-JSON import in [future-enhancements.md](./future-enhancements.md) for `v2.1+`) instead of migrating `custom-file-handler.js` and `json-parser-worker.js`
-- [ ] Migrate `src/js/ui/custom-file-handler.js` → `src/ui/custom/CustomFileHandler.ts` (with injected `SeasonDataStore` and `Router`, plus `W2` fixes if kept: avoid dismissing tooltips on custom multi-wave cell taps and wrap `onCustomFileChange` in `try/catch`)
-- [ ] Migrate `src/js/data/json-parser-worker.js` → TypeScript worker instantiating `ConfigRegistry` directly (decide during this slice: Option A mechanical TS port with Temporal + Core `Geo`, or Option B parse via Core `ShardJumpCaptureAdapter` first)
-- [ ] Sanitize/slugify custom uploaded filenames when generating `siteId` (so `SiteId` stays URL- and HTML-attribute-safe without downstream escaping)
+### Phase 5e: Core Site Phase Refinement & Status Badges (Core → Plugin + Map)
+- [ ] Refine post-event `calculateSitePhase` in Core `src/sites/Site.ts` (`expected > 0` guard; `actual > 0 && nowMs >= staleMs` → `Complete`) and update `Site.test.ts`
+- [ ] Elevate `.site-status-badge` & `.phase-*` styles from Plugin `src/ui/styles.css` into Core `src/visuals/display.css`, add a shared `renderSiteStatusBadge` helper in `src/display/SiteStatus.ts`, and remove duplicate CSS from Plugin
+- [ ] Replace the inline `Starts in` / `Active` countdown in Map `siteDetails.ts` with non-`Complete` status badges and adopt the shared helper in Plugin `SiteTableComponent.ts`
+- [ ] Sync rebuilt Core to siblings and verify `validate` passes in Core, Plugin, and Map
+
+### Phase 5f: SeasonLayer.ts & UIController Season Glue (Map + Core SiteTooltip Polish)
+- [ ] Polish Core `SiteTooltip.ts` (replace inline `style="color:..."` with `.faction-*` CSS classes, escape `siteName` / `eventTypeLabel` via `escapeHtml`, and align phase/grace logic with `calculateSitePhase`)
+- [ ] Migrate `src/js/ui/series-renderer.js` → `src/ui/layers/SeasonLayer.ts` (consuming `SiteState`, Core `calculateSitePhase`, and Core `renderSiteTooltip` with injected `ConfigRegistry`, `SeasonDataStore`, `MapState`, and `Router`; omit legacy `CUSTOM_SEASON_ID` refresh branches)
+- [ ] Move `subscribeHoveredSite` handling into `SeasonLayer.ts`, wrap `UIController.onViewChange` with `try/catch` + sequence guard (`W4`), and delete `src/js/ui/series-renderer.js`
+
+### Phase 5g: DetailsPanel Ornament Toggle & Drop Site Control (Map)
+- [ ] Decide ornament state scope on `MapState`: reuse existing persisted `LayerPreferences.ornaments` (`subscribeLayerPreferences`) vs. switch to ephemeral per-site state (if ephemeral, evaluate generalizing `MapState` subscriptions alongside `hoveredSiteId`)
+- [ ] Convert the ornamented portals indicator in `DetailsPanel` (`siteDetails.ts` + `detailsInteractions.ts`) into an ornament visibility toggle button for sites with >10 ornamented portals (matching the default-visibility threshold, synced with `MapState` and `UIController`)
+- [ ] Remove `getSiteControl`, `waveControlPanel`, legacy `overlayadd`/`overlayremove` ornament listeners, and `.ingress-wave-control` CSS from `UIController.ts`, `site-renderer.js`, and `src/assets/main.css`
+
+### Phase 5h: SiteLayer.ts & WaveLayer.ts (Map + Core Portal/Path Tooltip Polish)
+- [ ] Polish Core `PortalTooltip.ts` and `PathTooltip.ts` (escape portal titles via `escapeHtml`, replace inline `style="color:..."` with `.faction-*` CSS classes, and support an optional wave-scoped `targetFaction` override on `PortalTooltipOptions`)
+- [ ] Migrate `src/js/ui/site-renderer.js` → `src/ui/layers/SiteLayer.ts` & `src/ui/layers/WaveLayer.ts` (extracting pure testable helpers for shard motion / bidirectional dash-array geometry), consuming `SiteState` / `analysis.shardPaths` directly on `MAP_PANES` and binding Core `renderPortalTooltip` & `renderPathTooltip`
+- [ ] Delete `src/js/ui/site-renderer.js`
+
+### Phase 5i: Remove Custom Upload & Zero-JS Cutover (Map)
+- [ ] Remove Custom Upload / Custom Season (`CUSTOM_SEASON_ID` branches, `onCustomFileChange` wiring, `.details-custom-upload` CSS, and related tests across `SeasonDataStore.ts`, `Router.ts`, `UIController.ts` — eliminating `S2`, `DetailsPanel.ts`, `detailsInteractions.ts`, `seasonDetails.ts`, and `index.ts`); clean `SiteState`-JSON import is parked in [future-enhancements.md](./future-enhancements.md) for `v2.1+`
+- [ ] Delete `src/js/` completely (`custom-file-handler.js`, `json-parser-worker.js`, `date-helpers.js`), eliminating the final 3 ESLint `Date` warnings
 - [ ] Delete `src/config/EventConfig.ts` singleton, `registerLegacyRouter`/`navigate` in `src/routing/Router.ts`, and `adaptSiteStateToLegacy` + all `@deprecated` legacy helpers/singleton in `src/data/SeasonDataStore.ts`
-- [ ] Delete `src/js/` (`date-helpers.js` and all remaining legacy JS files), set `"allowJs": false` in `tsconfig.json` (scoping `include` to `scripts/**/*.ts`), and run `npm run validate`
+- [ ] Set `"allowJs": false` in `tsconfig.json` (scoping `include` to `src/**/*` and `scripts/**/*.ts`) and run full `npm run validate`
 
-### Phase 5f: Core Pre-`v1.0.0` Schema & Deprecated Cleanup
+### Phase 5j: Core Pre-`v1.0.0` Schema & Deprecated Cleanup (Core → Map + Plugin)
 
 Measured across all 10 generated V2 season JSON files (`gen/data/*.json`: 256 sites, 8,459 link moves; **6,180.97 KB** raw / **963.52 KB** gzip):
 
 | Attribute | Occurrences | Saved Raw | Saved Gzip | Status & Action |
 | :--- | ---: | ---: | ---: | :--- |
 | `ShardMove.scoredRules` | 8,239 moves (438 multi-rule) | 276.67 KB (4.5%) | 7.37 KB (0.8%) | Pure in-memory intermediate (`LinkScoringEngine` → `ShardJumpWindowBuilder`); refactor out of persisted `ShardMove`. |
-| `ShardJumpWindow.points` | 1,613 windows | 92.74 KB (1.5%) | 8.90 KB (0.9%) | Currently unread at runtime; review/decide before Core `v1.0.0` (drop vs retain for replay). |
+| `ShardJumpWindow.points` | 1,613 windows | 92.74 KB (1.5%) | 8.90 KB (0.9%) | Zero runtime consumers across all 3 repos; drop before Core `v1.0.0` (YAGNI until replay needs it). |
 | `ShardMove.dest` | 8,479 occurrences | 84.44 KB (1.4%) | 18.07 KB (1.9%) | Derivable from `pathKey` + `origin`; keep for readability. |
 | `ShardTelemetryEntry.mismatch` & `.invalid` | 1,066 occurrences | 52.49 KB (0.8%) | 4.49 KB (0.5%) | Keep — required for Plugin IndexedDB re-analysis. |
 | `SiteAnalysis.centroid` | 256 occurrences | 11.93 KB (0.2%) | 3.81 KB (0.4%) | Keep — read by Plugin `SiteTableComponent` for centering. |
@@ -281,10 +303,9 @@ Measured across all 10 generated V2 season JSON files (`gen/data/*.json`: 256 si
 
 - [ ] Remove deprecated Core aliases (`FactionMetadata` & `FACTIONS` in `src/common/Alignment.ts`; `FACTION_COLORS` in `src/visuals/Colors.ts` — verified zero usages across all 3 repos)
 - [ ] Refactor `ShardMove.scoredRules` into an in-memory `Map<ShardMove, string[]>` returned from `LinkScoringEngine.scorePaths()` and passed into `ShardJumpWindowBuilder` inside `SiteStateAnalyser.analyse()`, removing `scoredRules` from persisted `ShardMove`
-- [ ] Update `scripts/generate-year-review.ts` (line 434) from `(move.scoredRules?.length ?? 0) > 0` to `(move.totalPoints ?? 0) > 0`
-- [ ] Review and decide `ShardJumpWindow.points` before Core `v1.0.0` (drop if unneeded, or explicitly retain for future step-by-step replay) and confirm remaining persisted `SiteState` attributes (`dest`, `mismatch`/`invalid`, `centroid`, `lastUpdated`, `SiteStatistics` anomalies, `guid`) stay as designed
-- [ ] **Core scoring analysis & table tidy-up (dedicated slice):** Elevate site-level aggregated scores into `SiteAnalysis` (`SiteStateAnalyser` / `SeasonPointsCalculator`), unify raw vs. scored display in `ScoringTable` (removing duplicated score aggregation in `ScoringTable`, `siteScores.ts`, and `SiteTableComponent.ts`), fold in `W1` (Wave-1-only guard cleanup) and `P1` (omit `seasonPointsResult` when no jump windows exist), add a Core `FactionPoints` defaults helper (`?? 0` cleanup), and remove redundant rounding from `renderInlineScores`
-- [ ] Sync rebuilt Core to siblings and verify `validate` passes in Core, Plugin, and Map
+- [ ] Drop `ShardJumpWindow.points` from `ShardJumpWindow` (`src/sites/Site.ts`) and `ShardJumpWindowBuilder.ts`, updating affected Core tests (`ShardJumpWindowBuilder.test.ts`, `WaveAnalyser.test.ts`)
+- [ ] Update `ingress-shards.github.io/scripts/generate-year-review.ts` (line 434) from `(move.scoredRules?.length ?? 0) > 0` to `(move.totalPoints ?? 0) > 0`
+- [ ] Confirm kept persisted `SiteState` attributes (`dest`, `mismatch`/`invalid`, `centroid`, `lastUpdated`, `SiteStatistics` anomalies, `guid`), regenerate Core Zod schemas and Map `gen/data/*.json`, sync rebuilt Core to siblings, and verify `validate` passes in Core, Plugin, and Map
 
 ### Phase 6: Semantic Parity Verification & Testing
 - [ ] Implement `scripts/verify-v1-v2-parity.ts` checking the 5 Domain Invariants (site/wave scores, portal & target counts, shard paths & moves, jump windows, and site statistics)
