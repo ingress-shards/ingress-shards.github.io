@@ -130,7 +130,7 @@ describe("siteDetails", () => {
         expect(details.content).not.toContain("scoring-table");
     });
 
-    it("renders single-wave analyzed site with Core ScoringTable and no standalone shard/link stats", () => {
+    it("renders single-wave analysed site with Core ScoringTable and no standalone shard/link stats", () => {
         const singleWaveState: SiteState = {
             metadata: { siteId: "2026-apollo-helsinki", seasonId: "2026-apollo", lastUpdated: 0 },
             telemetry: {
@@ -141,11 +141,12 @@ describe("siteDetails", () => {
                 },
             },
             analysis: {
+                scores: { raw: { ENL: 2, RES: 1 } },
                 waves: {
                     1: {
-                        points: { links: { ENL: 2, RES: 1 }, total: { ENL: 2, RES: 1 } },
-                        shardJumpWindows: [{ scheduledStart: BASE_START_MS, actualEnd: BASE_START_MS + 1000, jumpNumber: 1, actionCount: 3 }],
-                        statistics: { shards: { moving: 2, nonMoving: 0 }, links: 3, paths: 2 },
+                        points: { jumps: { ENL: 2, RES: 1 }, total: { ENL: 2, RES: 1 } },
+                        shardJumpWindows: [{ scheduledStart: BASE_START_MS, actualEnd: BASE_START_MS + 1000, windowNumber: 1, actionCount: 3 }],
+                        statistics: { telemetry: { shards: { moving: 2, nonMoving: 0 }, links: 3, paths: 2 } },
                     },
                 },
             },
@@ -182,21 +183,22 @@ describe("siteDetails", () => {
                 },
             },
             analysis: {
-                seasonPointsResult: {
-                    points: { RES: 60.5, ENL: 39.5 },
+                scores: {
+                    raw: { RES: 20, ENL: 8 },
+                    season: { RES: 60.5, ENL: 39.5 },
                     contributingWaves: { RES: [2] },
                 },
-                statistics: { shards: { moving: 6, nonMoving: 1 }, links: 12, paths: 8 },
+                statistics: { telemetry: { shards: { moving: 6, nonMoving: 1 }, links: 12, paths: 8 } },
                 waves: {
                     1: {
-                        points: { goals: { RES: 5, ENL: 5 }, links: { RES: 1, ENL: 2 }, total: { RES: 6, ENL: 7 } },
-                        shardJumpWindows: [{ scheduledStart: BASE_START_MS, actualEnd: BASE_START_MS + 1000, jumpNumber: 1, actionCount: 2 }],
-                        statistics: { shards: { moving: 3, nonMoving: 0 }, links: 4, paths: 3 },
+                        points: { goals: { RES: 5, ENL: 5 }, jumps: { RES: 1, ENL: 2 }, total: { RES: 6, ENL: 7 } },
+                        shardJumpWindows: [{ scheduledStart: BASE_START_MS, actualEnd: BASE_START_MS + 1000, windowNumber: 1, actionCount: 2 }],
+                        statistics: { telemetry: { shards: { moving: 3, nonMoving: 0 }, links: 4, paths: 3 } },
                     },
                     2: {
-                        points: { goals: { RES: 10, ENL: 0 }, links: { RES: 4, ENL: 1 }, total: { RES: 14, ENL: 1 } },
-                        shardJumpWindows: [{ scheduledStart: BASE_START_MS + 3_600_000, actualEnd: BASE_START_MS + 3_601_000, jumpNumber: 1, actionCount: 5 }],
-                        statistics: { shards: { moving: 3, nonMoving: 1 }, links: 8, paths: 5 },
+                        points: { goals: { RES: 10, ENL: 0 }, jumps: { RES: 4, ENL: 1 }, total: { RES: 14, ENL: 1 } },
+                        shardJumpWindows: [{ scheduledStart: BASE_START_MS + 3_600_000, actualEnd: BASE_START_MS + 3_601_000, windowNumber: 1, actionCount: 5 }],
+                        statistics: { telemetry: { shards: { moving: 3, nonMoving: 1 }, links: 8, paths: 5 } },
                     },
                 },
             },
@@ -217,14 +219,29 @@ describe("siteDetails", () => {
         expect(details.content).toContain(">Season Points<");
     });
 
-    it("passes ShardScoringConfig through to renderScoringTable for jump-count-only labels", () => {
+    it("dispatches unscored sites to SiteJumpsTable with Total Jumps label and jumps tooltips", () => {
         const jumpOnlyState: SiteState = {
             metadata: { siteId: "2026-apollo-helsinki", seasonId: "2026-apollo", lastUpdated: 0 },
             analysis: {
+                statistics: {
+                    telemetry: {
+                        shards: { moving: 2, nonMoving: 0 },
+                        links: 2,
+                        paths: 2,
+                        jumps: { ENL: 8, RES: 12 },
+                    },
+                },
                 waves: {
                     1: {
-                        points: { links: { ENL: 8, RES: 12 }, total: { ENL: 8, RES: 12 } },
-                        shardJumpWindows: [{ scheduledStart: BASE_START_MS, actualEnd: BASE_START_MS + 1000, jumpNumber: 1, actionCount: 2 }],
+                        shardJumpWindows: [{ scheduledStart: BASE_START_MS, actualEnd: BASE_START_MS + 1000, windowNumber: 1, actionCount: 2 }],
+                        statistics: {
+                            telemetry: {
+                                shards: { moving: 2, nonMoving: 0 },
+                                links: 2,
+                                paths: 2,
+                                jumps: { ENL: 8, RES: 12 },
+                            },
+                        },
                     },
                 },
             },
@@ -235,11 +252,11 @@ describe("siteDetails", () => {
             siteConfig: createSiteConfig(1, false),
             eventTypeLabel: "Anomaly",
             siteState: jumpOnlyState,
-            scoring: { linkRules: ["default_jump"] },
             nowMs: BASE_START_MS + 10_000_000,
         });
 
         expect(details.content).toContain(">Total Jumps<");
+        expect(details.content).toContain('data-tooltip-type="jumps"');
         expect(details.content).not.toContain(">Score<");
     });
 

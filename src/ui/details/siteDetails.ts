@@ -6,7 +6,7 @@ import {
     formatDuration,
     renderFlagIcon,
     renderOrnamentIcon,
-    renderScoringTable,
+    renderSiteSummaryTable,
     type SeasonMetadata,
     type ShardScoringConfig,
     type SiteConfig,
@@ -53,7 +53,7 @@ export function countOrnamentedPortals(siteState?: SiteState): number {
 }
 
 /**
- * Renders the DetailsPanel title, flag, date/ornament metadata row, and Core ScoringTable for a site.
+ * Renders the DetailsPanel title, flag, date/ornament metadata row, and Core SiteSummaryTable for a site.
  */
 export function renderSiteDetails({
     seasonMetadata,
@@ -84,7 +84,7 @@ export function renderSiteDetails({
 
     const isMultiWave = siteConfig.timeline.shards.length > 1;
     const hasGoals = (siteConfig.timeline.targets?.length ?? 0) > 0;
-    const scoringTableHtml = renderScoringTable(siteConfig, siteState, scoring);
+    const scoringTableHtml = renderSiteSummaryTable(siteConfig, siteState, scoring);
     if (scoringTableHtml) {
         const multiWaveClass = isMultiWave ? " is-multi-wave" : "";
         const goalsClass = hasGoals ? " has-goals" : "";

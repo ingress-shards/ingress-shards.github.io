@@ -112,7 +112,7 @@ describe("seasonDetails", () => {
             "2026-apollo-helsinki": {
                 metadata: { siteId: "2026-apollo-helsinki", seasonId: "2026-apollo", lastUpdated: 0 },
                 analysis: {
-                    seasonPointsResult: { points: { RES: 65, ENL: 35 } },
+                    scores: { raw: { RES: 65, ENL: 35 } },
                     waves: {},
                 },
             },
@@ -133,7 +133,7 @@ describe("seasonDetails", () => {
             "2026-apollo-zurich": {
                 metadata: { siteId: "2026-apollo-zurich", seasonId: "2026-apollo", lastUpdated: 0 },
                 analysis: {
-                    waves: { 1: { points: {}, shardJumpWindows: [] } },
+                    waves: { 1: { shardJumpWindows: [] } },
                 },
             },
         };
@@ -191,10 +191,11 @@ describe("seasonDetails", () => {
             "2026-apollo-helsinki": {
                 metadata: { siteId: "2026-apollo-helsinki", seasonId: "2026-apollo", lastUpdated: 0 },
                 analysis: {
+                    scores: { raw: { RES: 4, ENL: 6, MAC: 2 } },
                     waves: {
                         1: {
                             points: { total: { RES: 4, ENL: 6, MAC: 2 } },
-                            shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 1 }],
+                            shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 1 }],
                         },
                     },
                 },
@@ -202,10 +203,11 @@ describe("seasonDetails", () => {
             "2026-apollo-tokyo": {
                 metadata: { siteId: "2026-apollo-tokyo", seasonId: "2026-apollo", lastUpdated: 0 },
                 analysis: {
+                    scores: { raw: { RES: 1, ENL: 3 } },
                     waves: {
                         1: {
                             points: { total: { RES: 1, ENL: 3 } },
-                            shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 1 }],
+                            shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 1 }],
                         },
                     },
                 },
@@ -238,14 +240,14 @@ describe("seasonDetails", () => {
             "2026-apollo-helsinki": {
                 metadata: { siteId: "2026-apollo-helsinki", seasonId: "2026-apollo", lastUpdated: 0 },
                 analysis: {
-                    seasonPointsResult: { points: { ENL: 17.9, RES: 82.1 } },
+                    scores: { raw: { ENL: 17.9, RES: 82.1 } },
                     waves: {},
                 },
             },
             "2026-apollo-bogota": {
                 metadata: { siteId: "2026-apollo-bogota", seasonId: "2026-apollo", lastUpdated: 0 },
                 analysis: {
-                    seasonPointsResult: { points: { ENL: 57.4, RES: 42.6 } },
+                    scores: { raw: { ENL: 57.4, RES: 42.6 } },
                     waves: {},
                 },
             },
@@ -261,6 +263,72 @@ describe("seasonDetails", () => {
 
         expect(details.content).toContain(
             '<tfoot><tr class="scoring-footer-divider" aria-hidden="true"><td colspan="3"></td></tr><tr><td>Total</td><td class="faction-enl font-bold">75.3</td><td class="faction-res font-bold">124.7</td></tr></tfoot>',
+        );
+        expect(details.content.match(/<tfoot>/g)).toHaveLength(1);
+    });
+
+    it("renders Total Jumps footer and optional Machina column for unscored groups while omitting tfoot for unobserved groups", () => {
+        const sites: SiteConfig[] = [
+            createSite("2026-apollo-helsinki", "Helsinki, Finland", "ANOMALY", "FI"),
+            createSite("2026-apollo-bogota", "Bogotá, Colombia", "ANOMALY", "CO"),
+            createSite("2026-apollo-oslo", "Oslo, Norway", "ANOMALY", "NO"),
+            createSite("2026-apollo-tokyo", "Tokyo, Japan", "SKIRMISH", "JP"),
+        ];
+        const siteStates: SiteStateMap = {
+            "2026-apollo-helsinki": {
+                metadata: { siteId: "2026-apollo-helsinki", seasonId: "2026-apollo", lastUpdated: 0 },
+                analysis: {
+                    statistics: {
+                        telemetry: {
+                            shards: { moving: 3, nonMoving: 0 },
+                            links: 4,
+                            paths: 3,
+                            jumps: { ENL: 10, RES: 6, MAC: 1 },
+                        },
+                    },
+                    waves: {
+                        1: { shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 2 }] },
+                    },
+                },
+            },
+            "2026-apollo-bogota": {
+                metadata: { siteId: "2026-apollo-bogota", seasonId: "2026-apollo", lastUpdated: 0 },
+                analysis: {
+                    statistics: {
+                        telemetry: {
+                            shards: { moving: 2, nonMoving: 0 },
+                            links: 3,
+                            paths: 2,
+                            jumps: { ENL: 4, RES: 9 },
+                        },
+                    },
+                    waves: {
+                        1: { shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 1 }] },
+                    },
+                },
+            },
+        };
+
+        const details = renderSeasonDetails({
+            seasonId: "2026-apollo",
+            seasonMetadata: SEASON_METADATA,
+            sites,
+            siteStates,
+            eventBrands: EVENT_BRANDS,
+        });
+
+        expect(details.content).toContain('<th class="faction-mac">MAC</th>');
+        expect(details.content).toContain(
+            '<tr class="season-site-row nav-item" data-route="#/2026-apollo/helsinki" data-site-id="2026-apollo-helsinki"><td class="season-site-name"><span class="fi fi-fi"></span> Helsinki, Finland</td><td>10</td><td>6</td><td>1</td></tr>',
+        );
+        expect(details.content).toContain(
+            '<tr class="season-site-row nav-item" data-route="#/2026-apollo/bogota" data-site-id="2026-apollo-bogota"><td class="season-site-name"><span class="fi fi-co"></span> Bogotá, Colombia</td><td>4</td><td>9</td><td>0</td></tr>',
+        );
+        expect(details.content).toContain(
+            '<tr class="season-site-row is-disabled"><td class="season-site-name"><span class="fi fi-no"></span> Oslo, Norway</td><td>-</td><td>-</td><td>-</td></tr>',
+        );
+        expect(details.content).toContain(
+            '<tfoot><tr class="scoring-footer-divider" aria-hidden="true"><td colspan="4"></td></tr><tr><td>Total Jumps</td><td class="faction-enl font-bold">14</td><td class="faction-res font-bold">15</td><td class="faction-mac font-bold">1</td></tr></tfoot>',
         );
         expect(details.content.match(/<tfoot>/g)).toHaveLength(1);
     });
@@ -284,10 +352,11 @@ describe("seasonDetails", () => {
                 "custom-sample-1": {
                     metadata: { siteId: "custom-sample-1", seasonId: CUSTOM_SEASON_ID, lastUpdated: 0 },
                     analysis: {
+                        scores: { raw: { RES: 1, ENL: 2 } },
                         waves: {
                             1: {
                                 points: { total: { RES: 1, ENL: 2 } },
-                                shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 1 }],
+                                shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 1 }],
                             },
                         },
                     },
@@ -311,10 +380,11 @@ describe("seasonDetails", () => {
                 "custom-evil": {
                     metadata: { siteId: "custom-evil", seasonId: CUSTOM_SEASON_ID, lastUpdated: 0 },
                     analysis: {
+                        scores: { raw: { RES: 1, ENL: 2 } },
                         waves: {
                             1: {
                                 points: { total: { RES: 1, ENL: 2 } },
-                                shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 1 }],
+                                shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 1 }],
                             },
                         },
                     },

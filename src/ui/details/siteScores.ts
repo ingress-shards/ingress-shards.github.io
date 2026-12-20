@@ -1,37 +1,25 @@
-import { roundToDecimalPlaces, type FactionPoints, type SiteState } from "@ingress-shards/ingress-events-core";
+import { getSiteScore, type FactionPoints, type SiteState } from "@ingress-shards/ingress-events-core";
 
 export type SiteOutcome = "RES" | "ENL" | "TIE" | "NONE";
 
 /**
- * Resolves total faction scores for a site directly from `SiteState.analysis`.
- * Prefers `seasonPointsResult.points` when present, otherwise sums wave totals.
- * Returns `undefined` when no shard jump windows or scores exist.
+ * Resolves physical faction jump counts for an unscored site when jumps or jump windows exist.
+ * Returns `undefined` for scored sites, missing analysis, or pre-event sites without jump activity.
  */
-export function resolveSiteScores(siteState?: SiteState): FactionPoints | undefined {
+export function resolveSiteJumps(siteState?: SiteState): FactionPoints | undefined {
+    if (getSiteScore(siteState) !== undefined) return undefined;
     const analysis = siteState?.analysis;
     if (!analysis) return undefined;
 
-    if (analysis.seasonPointsResult?.points) {
-        return analysis.seasonPointsResult.points;
-    }
-
-    let res = 0;
-    let enl = 0;
-    let mac = 0;
-    let hasJumpWindows = false;
-
-    for (const wave of Object.values(analysis.waves ?? {})) {
-        if (wave.shardJumpWindows.length > 0) {
-            hasJumpWindows = true;
-        }
-        res += wave.points?.total?.RES ?? 0;
-        enl += wave.points?.total?.ENL ?? 0;
-        mac += wave.points?.total?.MAC ?? 0;
-    }
-
-    if (!hasJumpWindows && res === 0 && enl === 0 && mac === 0) {
-        return undefined;
-    }
+    const jumps = analysis.statistics?.telemetry.jumps;
+    const res = jumps?.RES ?? 0;
+    const enl = jumps?.ENL ?? 0;
+    const mac = jumps?.MAC ?? 0;
+    const hasJumps = res > 0 || enl > 0 || mac > 0;
+    const hasJumpWindows = Object.values(analysis.waves ?? {}).some(
+        (wave) => wave.shardJumpWindows.length > 0,
+    );
+    if (!hasJumps && !hasJumpWindows) return undefined;
 
     return {
         RES: res,
@@ -41,14 +29,14 @@ export function resolveSiteScores(siteState?: SiteState): FactionPoints | undefi
 }
 
 /**
- * Derives the display outcome classification for a site marker from its analyzed scores.
+ * Derives the display outcome classification for a site marker from its analysed scores.
  */
 export function resolveSiteOutcome(siteState?: SiteState): SiteOutcome {
-    const scores = resolveSiteScores(siteState);
+    const scores = getSiteScore(siteState);
     if (!scores) return "NONE";
 
-    const res = scores.RES ?? 0;
-    const enl = scores.ENL ?? 0;
+    const res = scores.RES;
+    const enl = scores.ENL;
     if (res > enl) return "RES";
     if (enl > res) return "ENL";
     if (res > 0 || enl > 0) return "TIE";
@@ -59,9 +47,9 @@ export function resolveSiteOutcome(siteState?: SiteState): SiteOutcome {
  * Renders inline faction score spans using Core `.faction-*` CSS classes (zero inline styles).
  */
 export function renderInlineScores(scores: FactionPoints, style: "simple" | "full"): string {
-    const res = roundToDecimalPlaces(scores.RES ?? 0, 1);
-    const enl = roundToDecimalPlaces(scores.ENL ?? 0, 1);
-    const mac = roundToDecimalPlaces(scores.MAC ?? 0, 1);
+    const res = scores.RES;
+    const enl = scores.ENL;
+    const mac = scores.MAC ?? 0;
 
     if (style === "simple") {
         let html = `<span class="details-score faction-res">${res}</span>:<span class="details-score faction-enl">${enl}</span>`;
