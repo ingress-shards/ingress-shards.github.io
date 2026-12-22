@@ -298,35 +298,19 @@ function adaptSiteStateToLegacy(state: SiteState): unknown {
                 }
             }
 
-            const waveAnalysis = state.analysis?.waves?.[idx + 1];
-
-            const emptyWaveCounters = {
-                shards: {
-                    moving: 0,
-                    nonMoving: waveShards.length,
-                },
-                links: 0,
-                paths: 0,
-            };
-
             return {
                 waveIndex: idx,
                 period: { start: tw.start, end: tw.end },
                 shards: waveShards,
                 shardPaths: waveShardPaths,
                 targets: waveTargets,
-                counters: waveAnalysis?.statistics ?? emptyWaveCounters,
             };
         })
         : undefined;
 
-    const counters = state.analysis?.statistics
-        ?? { shards: { moving: allShards.length, nonMoving: 0 }, links: 0, paths: 0 };
-
     const fullEvent = {
         shards: allShards,
         shardPaths,
-        counters,
     };
 
     return {

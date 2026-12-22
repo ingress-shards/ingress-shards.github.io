@@ -7,6 +7,7 @@ import seasonManifest from "@ingress-shards/ingress-events-core/conf/season_mani
 import seasonGeocode from "@ingress-shards/ingress-events-core/conf/season_geocode.json";
 import {
     ConfigRegistry,
+    getSiteScore,
     toZonedDateTime,
     type EventBlueprints,
     type FactionId,
@@ -14,7 +15,6 @@ import {
     type SeasonGeocode,
     type SeasonManifest,
     type SiteConfig,
-    type SiteState,
     type SiteStateMap,
 } from "@ingress-shards/ingress-events-core";
 
@@ -207,24 +207,6 @@ function formatSiteShortLabel(siteName: string): string {
         .replace("Denver CO, USA", "Denver, CO, USA");
 }
 
-function getSiteScore(state: SiteState): { res: number; enl: number } {
-    const seasonPoints = state.analysis?.seasonPointsResult?.points;
-    if (seasonPoints) {
-        return {
-            res: seasonPoints.RES ?? 0,
-            enl: seasonPoints.ENL ?? 0,
-        };
-    }
-
-    let res = 0;
-    let enl = 0;
-    for (const wave of Object.values(state.analysis?.waves ?? {})) {
-        res += wave.points?.total?.RES ?? 0;
-        enl += wave.points?.total?.ENL ?? 0;
-    }
-    return { res, enl };
-}
-
 function renderFlags(seasonId: string, sites: SiteFlagData[]): string {
     const flagAnchor = (site: SiteFlagData): string => `
     <a href="https://ingress-shards.github.io/#/${seasonId}/${site.slug}" target="_blank" rel="noopener noreferrer" class="flag-link">
@@ -359,7 +341,9 @@ function buildYearReview(year: number): string {
             totalSites += 1;
             countries.add(siteConfig.geocode.countryCode);
 
-            const { res, enl } = getSiteScore(state);
+            const scores = getSiteScore(state);
+            const res = scores?.RES ?? 0;
+            const enl = scores?.ENL ?? 0;
             seasonRes += res;
             seasonEnl += enl;
 
@@ -402,10 +386,10 @@ function buildYearReview(year: number): string {
             }
 
             const waveStatsList = Object.values(state.analysis?.waves ?? {});
-            const hasWaveShardStats = waveStatsList.some((w) => w.statistics?.shards !== undefined);
+            const hasWaveShardStats = waveStatsList.some((w) => w.statistics?.telemetry.shards !== undefined);
             if (hasWaveShardStats) {
                 for (const wave of waveStatsList) {
-                    const ws = wave.statistics?.shards;
+                    const ws = wave.statistics?.telemetry.shards;
                     if (!ws) continue;
                     const waveTotal = ws.moving + ws.nonMoving;
                     bucket.shards += waveTotal;

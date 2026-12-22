@@ -1,9 +1,9 @@
 import * as L from "leaflet";
 import { addEventInteraction } from "../../ui/touchSupport.js";
 import { navigate } from "../../routing/Router.js";
-import { resolveSiteOutcome, resolveSiteScores, renderInlineScores } from "../../ui/details/siteScores.js";
+import { resolveSiteJumps, resolveSiteOutcome, renderInlineScores } from "../../ui/details/siteScores.js";
 import { getSeasonMetadata, getSeasonGeocode, getSiteData, getAllSeasonIds, CUSTOM_SEASON_ID } from "../../data/SeasonDataStore.js";
-import { formatDate, formatDuration, renderFlagIcon, renderSiteMarker } from "@ingress-shards/ingress-events-core";
+import { formatDate, formatDuration, getSiteScore, renderFlagIcon, renderSiteMarker } from "@ingress-shards/ingress-events-core";
 import { fromString as zdtFromString, add as zdtAdd, compare as zdtCompare } from "temporal-polyfill/fns/ZonedDateTime";
 import { zonedDateTimeISO } from "temporal-polyfill/fns/Now";
 import { fromFields as durationFromFields } from "temporal-polyfill/fns/Duration";
@@ -116,10 +116,13 @@ async function renderSeriesLayer(seriesId) {
             Type: ${getConfigRegistry().blueprints.events[site.eventType].label}<br />`;
 
         if (siteData) {
-            const scores = resolveSiteScores(siteData);
-            const scoresText = scores ? renderInlineScores(scores, "full") : "";
-            if (scoresText) {
-                siteTooltip += scoresText;
+            const scores = getSiteScore(siteData);
+            const jumps = !scores ? resolveSiteJumps(siteData) : undefined;
+            const hasPositiveJumps = Boolean(jumps && (jumps.RES > 0 || jumps.ENL > 0 || (jumps.MAC ?? 0) > 0));
+            if (scores) {
+                siteTooltip += renderInlineScores(scores, "full");
+            } else if (hasPositiveJumps) {
+                siteTooltip += `Jumps: ${renderInlineScores(jumps, "full")}`;
             } else if (hasOrnaments) {
                 const count = Object.values(siteData.portals || {}).filter(portal => portal.ornamentId).length;
                 siteTooltip += `<em>${count} Ornamented Portal${count === 1 ? '' : 's'}</em>`;

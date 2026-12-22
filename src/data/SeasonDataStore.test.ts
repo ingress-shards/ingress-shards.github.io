@@ -18,7 +18,6 @@ describe("SeasonDataStore", () => {
         analysis: {
             waves: {
                 1: {
-                    points: {},
                     shardJumpWindows: [],
                 },
             },

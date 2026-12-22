@@ -43,6 +43,13 @@ This document tracks technical improvements, feature backlog items, and architec
 - **Target Enhancement (`v2.1+`)**:
   - Design and implement a consolidated settings/hamburger menu absorbing base maps, overlays, theme switcher (`System` / `Dark` / `Light`), and GitHub/about link to declutter map corners on desktop and mobile.
 
+### Contextual Map Legend (Season & Site Views)
+- **Context**: Beyond the existing `ElevationLegend`, the map does not currently explain site pin colours/radar states on the season map or portal/target/shard/link symbology inside site views.
+- **Target Enhancement (`v2.1+`)**:
+  - Add a compact, collapsible context-aware legend (standalone control or integrated into the Consolidated Map Controls menu) reusing Core visual tokens and SVG templates (`renderSiteMarker`, `renderOrnamentIcon`, `renderTargetOrnament`).
+  - **Season view key:** Outcome pin colours (`RES` win, `ENL` win, `Tie`, unscored/neutral orange) and phase/radar indicators (`Active`, `Discovery`, `No Data`).
+  - **Site view key:** Ornamented portals, faction target portals, shard icons, faction link paths (including bidirectional/dashed), and random idle teleports.
+
 ### Season / Anomaly Badges in Details Panel Header
 - **Context**: Currently the `DetailsPanel` header shows a country flag on site views and plain text on season views. Displaying the official Ingress season/anomaly badge artwork in the panel header would give seasons and anomaly sites stronger visual identity.
 - **Target Enhancement (`v2.1+`)**:

@@ -1,7 +1,8 @@
 import {
     escapeHtml,
+    getSiteScore,
     renderFlagIcon,
-    roundToDecimalPlaces,
+    sumFactionTotals,
     type EventMetadata,
     type SeasonId,
     type SeasonMetadata,
@@ -13,7 +14,7 @@ import { CUSTOM_SEASON_ID } from "../../data/SeasonDataStore.js";
 import { toSiteNavId } from "../../routing/Router.js";
 import type { DetailsPanelContent } from "./DetailsPanel.js";
 import { countOrnamentedPortals } from "./siteDetails.js";
-import { resolveSiteScores } from "./siteScores.js";
+import { resolveSiteJumps } from "./siteScores.js";
 
 export interface RenderSeasonDetailsOptions {
     seasonId: SeasonId;
@@ -48,10 +49,6 @@ function hasSiteData(siteState: SiteState | undefined, hasScores: boolean): bool
     return Object.keys(siteState?.telemetry?.shards ?? {}).length > 0;
 }
 
-function formatScore(value: number | undefined): string {
-    return String(roundToDecimalPlaces(value ?? 0, 1));
-}
-
 function renderEventTypeSitesTable(
     seasonId: SeasonId,
     groupSites: SiteConfig[],
@@ -60,41 +57,42 @@ function renderEventTypeSitesTable(
     const resolved = groupSites.map((site) => {
         const siteId = site.geocode.id;
         const siteState = siteStates[siteId];
-        const scores = resolveSiteScores(siteState);
-        return { site, siteId, siteState, scores };
+        const scores = getSiteScore(siteState);
+        const jumps = resolveSiteJumps(siteState);
+        return { site, siteId, siteState, scores, jumps };
     });
 
-    const hasMachina = resolved.some((entry) => (entry.scores?.MAC ?? 0) > 0);
     const hasAnyScores = resolved.some((entry) => entry.scores !== undefined);
+    const hasAnyJumps = !hasAnyScores && resolved.some((entry) => entry.jumps !== undefined);
+    const isJumpsMode = !hasAnyScores && hasAnyJumps;
+    const getValues = (entry: (typeof resolved)[number]) => (isJumpsMode ? entry.jumps : entry.scores);
 
-    let totalEnl = 0;
-    let totalRes = 0;
-    let totalMac = 0;
+    const hasMachina = resolved.some((entry) => (getValues(entry)?.MAC ?? 0) > 0);
+    const hasAnyValues = hasAnyScores || hasAnyJumps;
+    const totals = sumFactionTotals(resolved.map(getValues));
 
-    const rowsHtml = resolved.map(({ site, siteId, siteState, scores }) => {
-        if (scores) {
-            totalEnl += scores.ENL ?? 0;
-            totalRes += scores.RES ?? 0;
-            totalMac += scores.MAC ?? 0;
-        }
+    const rowsHtml = resolved.map((entry) => {
+        const { site, siteId, siteState } = entry;
+        const values = getValues(entry);
         const flag = renderFlagIcon(site.geocode.countryCode);
         const siteNavId = toSiteNavId(seasonId, siteId);
-        const interactive = hasSiteData(siteState, scores !== undefined);
+        const interactive = hasSiteData(siteState, values !== undefined);
         const safeSiteName = escapeHtml(site.geocode.name);
         const rowAttrs = interactive
             ? `class="season-site-row nav-item" data-route="#/${seasonId}/${siteNavId}" data-site-id="${siteId}"`
             : 'class="season-site-row is-disabled"';
-        const enlCell = scores ? formatScore(scores.ENL) : "-";
-        const resCell = scores ? formatScore(scores.RES) : "-";
-        const macCell = hasMachina ? `<td>${scores ? formatScore(scores.MAC) : "-"}</td>` : "";
+        const enlCell = values ? String(values.ENL) : "-";
+        const resCell = values ? String(values.RES) : "-";
+        const macCell = hasMachina ? `<td>${values ? String(values.MAC ?? 0) : "-"}</td>` : "";
 
         return `<tr ${rowAttrs}><td class="season-site-name">${flag} ${safeSiteName}</td><td>${enlCell}</td><td>${resCell}</td>${macCell}</tr>`;
     }).join("");
 
     const totalColumns = hasMachina ? 4 : 3;
-    const macTotalCell = hasMachina ? `<td class="faction-mac font-bold">${formatScore(totalMac)}</td>` : "";
-    const footerHtml = hasAnyScores
-        ? `<tfoot><tr class="scoring-footer-divider" aria-hidden="true"><td colspan="${totalColumns}"></td></tr><tr><td>Total</td><td class="faction-enl font-bold">${formatScore(totalEnl)}</td><td class="faction-res font-bold">${formatScore(totalRes)}</td>${macTotalCell}</tr></tfoot>`
+    const totalLabel = isJumpsMode ? "Total Jumps" : "Total";
+    const macTotalCell = hasMachina ? `<td class="faction-mac font-bold">${totals.MAC ?? 0}</td>` : "";
+    const footerHtml = hasAnyValues
+        ? `<tfoot><tr class="scoring-footer-divider" aria-hidden="true"><td colspan="${totalColumns}"></td></tr><tr><td>${totalLabel}</td><td class="faction-enl font-bold">${totals.ENL}</td><td class="faction-res font-bold">${totals.RES}</td>${macTotalCell}</tr></tfoot>`
         : "";
 
     return `<table class="scoring-table season-sites-table"><colgroup><col /><col class="faction-enl-bg" /><col class="faction-res-bg" />${hasMachina ? '<col class="faction-mac-bg" />' : ""}</colgroup><thead><tr><th></th><th class="faction-enl">ENL</th><th class="faction-res">RES</th>${hasMachina ? '<th class="faction-mac">MAC</th>' : ""}</tr></thead><tbody>${rowsHtml}</tbody>${footerHtml}</table>`;

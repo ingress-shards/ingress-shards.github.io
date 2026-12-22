@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SiteState } from "@ingress-shards/ingress-events-core";
-import { renderInlineScores, resolveSiteOutcome, resolveSiteScores } from "./siteScores.js";
+import { renderInlineScores, resolveSiteJumps, resolveSiteOutcome } from "./siteScores.js";
 
 const createSiteState = (analysis?: SiteState["analysis"]): SiteState => ({
     metadata: {
@@ -12,109 +12,91 @@ const createSiteState = (analysis?: SiteState["analysis"]): SiteState => ({
 });
 
 describe("siteScores", () => {
-    it("returns undefined when analysis is missing or no jump windows and zero scores exist", () => {
-        expect(resolveSiteScores(undefined)).toBeUndefined();
-        expect(resolveSiteScores(createSiteState())).toBeUndefined();
+    it("resolves physical jumps only for unscored sites with jumps or observed jump windows", () => {
+        expect(resolveSiteJumps(undefined)).toBeUndefined();
+        expect(resolveSiteJumps(createSiteState())).toBeUndefined();
         expect(
-            resolveSiteScores(
+            resolveSiteJumps(
                 createSiteState({
-                    waves: {
-                        1: {
-                            points: {},
-                            shardJumpWindows: [],
-                        },
-                    },
+                    waves: { 1: { shardJumpWindows: [] } },
                 }),
             ),
         ).toBeUndefined();
-    });
 
-    it("prefers seasonPointsResult.points over wave totals", () => {
-        const state = createSiteState({
-            seasonPointsResult: {
-                points: { RES: 64.54, ENL: 35.46 },
-                contributingWaves: { RES: [1, 2], ENL: [1, 2] },
+        const scored = createSiteState({
+            scores: { raw: { RES: 4, ENL: 2 } },
+            statistics: {
+                telemetry: {
+                    shards: { moving: 1, nonMoving: 0 },
+                    links: 2,
+                    paths: 1,
+                    jumps: { RES: 4, ENL: 2 },
+                },
+            },
+            waves: {},
+        });
+        expect(resolveSiteJumps(scored)).toBeUndefined();
+
+        const unscoredWithMac = createSiteState({
+            statistics: {
+                telemetry: {
+                    shards: { moving: 3, nonMoving: 0 },
+                    links: 5,
+                    paths: 4,
+                    jumps: { RES: 7, ENL: 11, MAC: 2 },
+                },
             },
             waves: {
-                1: {
-                    points: { total: { RES: 10, ENL: 2 } },
-                    shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 2 }],
-                },
+                1: { shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 3 }] },
             },
         });
+        expect(resolveSiteJumps(unscoredWithMac)).toEqual({ RES: 7, ENL: 11, MAC: 2 });
+        expect(resolveSiteOutcome(unscoredWithMac)).toBe("NONE");
 
-        expect(resolveSiteScores(state)).toEqual({ RES: 64.54, ENL: 35.46 });
-        expect(renderInlineScores(resolveSiteScores(state)!, "full")).toBe(
-            '<span class="details-score faction-res">RES: 64.5</span> <span class="details-score faction-enl">ENL: 35.5</span>',
-        );
+        const unscoredZeroJumpsObserved = createSiteState({
+            waves: {
+                1: { shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 1 }] },
+            },
+        });
+        expect(resolveSiteJumps(unscoredZeroJumpsObserved)).toEqual({ RES: 0, ENL: 0 });
     });
 
-    it("sums wave totals across multiple waves and includes Machina only when positive", () => {
-        const withoutMac = createSiteState({
-            waves: {
-                1: {
-                    points: { total: { RES: 3, ENL: 5, MAC: 0 } },
-                    shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 1 }],
-                },
-                2: {
-                    points: { total: { RES: 4, ENL: 2 } },
-                    shardJumpWindows: [{ scheduledStart: 3000, actualEnd: 4000, jumpNumber: 1, actionCount: 1 }],
-                },
-            },
+    it("resolves RES, ENL, TIE, and NONE outcomes from Core getSiteScore", () => {
+        const seasonOverridesRaw = createSiteState({
+            scores: { raw: { RES: 10, ENL: 2 }, season: { RES: 35.5, ENL: 64.5 } },
+            waves: {},
         });
-
-        expect(resolveSiteScores(withoutMac)).toEqual({ RES: 7, ENL: 7 });
-
-        const withMac = createSiteState({
-            waves: {
-                1: {
-                    points: { total: { RES: 2, ENL: 5, MAC: 3 } },
-                    shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 1 }],
-                },
-            },
-        });
-
-        expect(resolveSiteScores(withMac)).toEqual({ RES: 2, ENL: 5, MAC: 3 });
-    });
-
-    it("returns zero scores when jump windows were observed with no points", () => {
-        const zeroJumpState = createSiteState({
-            waves: {
-                1: {
-                    points: { total: { RES: 0, ENL: 0 } },
-                    shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, jumpNumber: 1, actionCount: 1 }],
-                },
-            },
-        });
-
-        expect(resolveSiteScores(zeroJumpState)).toEqual({ RES: 0, ENL: 0 });
-        expect(resolveSiteOutcome(zeroJumpState)).toBe("NONE");
-    });
-
-    it("resolves RES, ENL, TIE, and NONE outcomes", () => {
         const resWin = createSiteState({
-            seasonPointsResult: { points: { RES: 60, ENL: 40 } },
+            scores: { raw: { RES: 60, ENL: 40 } },
             waves: {},
         });
         const enlWin = createSiteState({
-            seasonPointsResult: { points: { RES: 30, ENL: 70 } },
+            scores: { raw: { RES: 30, ENL: 70 } },
             waves: {},
         });
         const tie = createSiteState({
-            seasonPointsResult: { points: { RES: 50, ENL: 50 } },
+            scores: { raw: { RES: 50, ENL: 50 } },
             waves: {},
         });
+        const zeroScore = createSiteState({
+            scores: { raw: { RES: 0, ENL: 0 } },
+            waves: {
+                1: { shardJumpWindows: [{ scheduledStart: 1000, actualEnd: 2000, windowNumber: 1, actionCount: 1 }] },
+            },
+        });
 
+        expect(resolveSiteOutcome(seasonOverridesRaw)).toBe("ENL");
         expect(resolveSiteOutcome(resWin)).toBe("RES");
         expect(resolveSiteOutcome(enlWin)).toBe("ENL");
         expect(resolveSiteOutcome(tie)).toBe("TIE");
+        expect(resolveSiteOutcome(zeroScore)).toBe("NONE");
         expect(resolveSiteOutcome(undefined)).toBe("NONE");
     });
 
-    it("renders simple and full inline score HTML without inline styles", () => {
+    it("renders simple and full inline score HTML without re-rounding or inline styles", () => {
         const simple = renderInlineScores({ RES: 12, ENL: 8 }, "simple");
         const simpleWithMac = renderInlineScores({ RES: 12, ENL: 8, MAC: 2 }, "simple");
-        const fullWithMac = renderInlineScores({ RES: 12, ENL: 8, MAC: 2 }, "full");
+        const fullWithMac = renderInlineScores({ RES: 12.25, ENL: 8.75, MAC: 2 }, "full");
 
         expect(simple).toBe(
             '<span class="details-score faction-res">12</span>:<span class="details-score faction-enl">8</span>',
@@ -123,7 +105,7 @@ describe("siteScores", () => {
             '<span class="details-score faction-res">12</span>:<span class="details-score faction-enl">8</span>:<span class="details-score faction-mac">2</span>',
         );
         expect(fullWithMac).toBe(
-            '<span class="details-score faction-res">RES: 12</span> <span class="details-score faction-enl">ENL: 8</span> <span class="details-score faction-mac">MAC: 2</span>',
+            '<span class="details-score faction-res">RES: 12.25</span> <span class="details-score faction-enl">ENL: 8.75</span> <span class="details-score faction-mac">MAC: 2</span>',
         );
         expect(simpleWithMac).not.toContain("style=");
         expect(fullWithMac).not.toContain("style=");

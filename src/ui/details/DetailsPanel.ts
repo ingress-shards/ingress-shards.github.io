@@ -1,9 +1,7 @@
 import * as L from "leaflet";
 import {
     bindTooltips,
-    createGoalScoringTooltipResolver,
-    createLinkScoringTooltipResolver,
-    createWaveTooltipResolver,
+    createSiteSummaryTooltipResolvers,
     type ConfigRegistry,
     type SiteId,
 } from "@ingress-shards/ingress-events-core";
@@ -86,11 +84,10 @@ export class DetailsPanel extends L.Control {
             const seasonId = this.deps.configRegistry.getSiteConfig(siteId)?.seasonId ?? this.deps.mapState.getView().seasonId;
             return seasonId ? this.deps.dataStore.getSiteState(seasonId, siteId) : undefined;
         };
-        this.unbindTooltips = bindTooltips({
-            wave: createWaveTooltipResolver(this.deps.configRegistry, getSiteState),
-            goals: createGoalScoringTooltipResolver(this.deps.configRegistry, getSiteState),
-            links: createLinkScoringTooltipResolver(this.deps.configRegistry, getSiteState),
-        }, container);
+        this.unbindTooltips = bindTooltips(
+            createSiteSummaryTooltipResolvers(this.deps.configRegistry, getSiteState),
+            container,
+        );
 
         L.DomEvent.disableClickPropagation(container);
         L.DomEvent.disableScrollPropagation(container);
