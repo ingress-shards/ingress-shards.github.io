@@ -28,6 +28,7 @@
     },
     "include": [
         "src/**/*",
-        "scripts/**/*"
+        "scripts/**/*",
+        "test/**/*"
     ]
 }

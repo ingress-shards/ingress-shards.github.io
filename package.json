@@ -33,7 +33,7 @@
         "lint": "eslint . --cache --cache-location node_modules/.cache/eslint",
         "test": "vitest run",
         "validate:check": "concurrently --kill-others-on-fail \"npm run lint\" \"tsc --noEmit\" \"npm test\"",
-        "validate": "npm run clean && npm run validate:check && npm run build",
+        "validate": "npm run clean && npm run prepare:data && npm run validate:check && npm run build",
         "analyze": "npm run prepare:data && webpack --config webpack.prod.js --env analyze",
         "preview": "node scripts/preview-ci-artifact.js"
     },
